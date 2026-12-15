@@ -24,13 +24,13 @@ def _session():
             options.enable_mem_pattern = False
             options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
             options.add_session_config_entry("session.disable_cpu_ep_fallback", "1")
-            return ort.InferenceSession(str(_MODEL), sess_options=options, providers=["DmlExecutionProvider"]), "Laptop GPU (DirectML)"
-        except (RuntimeError, ValueError):
-            pass
+            session = ort.InferenceSession(str(_MODEL), sess_options=options, providers=["DmlExecutionProvider"])
+            if "DmlExecutionProvider" in session.get_providers():
+                return session
         except Exception:
             # ONNX Runtime raises provider-specific exceptions when DirectML cannot load the model.
             pass
-    return ort.InferenceSession(str(_MODEL), providers=["CPUExecutionProvider"]), "Laptop CPU"
+    return ort.InferenceSession(str(_MODEL), providers=["CPUExecutionProvider"])
 
 
 def upscale_image(image):
@@ -44,7 +44,7 @@ def upscale_image(image):
     padded = np.pad(channel, ((_PAD, _TILE), (_PAD, _TILE)), mode="edge")
 
     with _LOCK:
-        session, device = _session()
+        session = _session()
         name = session.get_inputs()[0].name
         for top in range(0, height, step):
             for left in range(0, width, step):
@@ -59,4 +59,5 @@ def upscale_image(image):
 
     luminance = Image.fromarray(output)
     chroma = [channel.resize(luminance.size, Image.Resampling.BICUBIC) for channel in (cb, cr)]
+    device = "Laptop GPU (DirectML)" if "DmlExecutionProvider" in session.get_providers() else "Laptop CPU"
     return Image.merge("YCbCr", (luminance, *chroma)).convert("RGB"), device
