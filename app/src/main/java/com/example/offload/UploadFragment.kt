@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -34,6 +35,7 @@ class UploadFragment : Fragment() {
 
     private var selectedMode: String = "COMPOSITE"
     private var selectedUri: Uri? = null
+    private var uploadJob: Job? = null
     private var actualFileSizeMB: Double = 0.0
     private var lastLocalBenchmarkMs: Long = 0L
 
@@ -185,12 +187,7 @@ class UploadFragment : Fragment() {
     return@setOnClickListener
     }
 
-    val ipAddress = etHubIp?.text.toString()
-    if (ipAddress.isEmpty()) {
-    etHubIp?.error = "IP Required for Hub"
-    return@setOnClickListener
-    }
-
+    val ipAddress = etHubIp?.text?.toString()?.trim().orEmpty()
     // Validate manual routing selection
     if (!isAutoRouting && cbLocal?.isChecked != true && cbCloud?.isChecked != true) {
     Toast.makeText(context, "Pick Local or Hub/Cloud", Toast.LENGTH_SHORT).show()
@@ -375,23 +372,26 @@ class UploadFragment : Fragment() {
     * decision engine), then performs the upload or local processing.
     */
     private fun startUpload(title: String, ipAddress: String, taskDesc: String = "") {
+    if (uploadJob?.isActive == true) return
     requireActivity().getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
     .edit().putString("hub_ip", ipAddress).apply()
 
     val battery = getBatteryPercentage()
     val netType = getNetworkType()
     val ctx = requireContext()
-    val mimeType = ctx.contentResolver.getType(selectedUri!!) ?: ""
+    val fileToUpload = selectedUri ?: return
+    val mimeType = ctx.contentResolver.getType(fileToUpload) ?: ""
     // Combine all chosen modes into a single extra param map
     val chosenMode = resolveFileProcessingMode(mimeType)
 
-    val fileToUpload = selectedUri!!
+    val uploadSizeMB = actualFileSizeMB
+    val uploadMode = selectedMode
 
     btnFinalUpload?.isEnabled = false
     btnFinalUpload?.alpha = 0.4f
     btnFinalUpload?.text = "Processing..."  // overrides "Upload Task"
 
-    lifecycleScope.launch(Dispatchers.Default) {
+    uploadJob = viewLifecycleOwner.lifecycleScope.launch {
     val start = System.currentTimeMillis()
     val taskStartMs = start
 
@@ -401,7 +401,7 @@ class UploadFragment : Fragment() {
     val engine = DecisionEngine()
     engine.decide(
     taskName = title,
-    dataSizeMB = actualFileSizeMB,
+    dataSizeMB = uploadSizeMB,
     batteryPercent = battery,
     networkType = netType,
     isCloudBackupNeeded = false
@@ -415,10 +415,20 @@ class UploadFragment : Fragment() {
     var hubComputeTimeMs: Long = 0L
     var executionStatusMsg = "Decided Route"
     var finalProcessedUrl = ""
+    var resultFileType = ""
+    var taskSucceeded = true
 
     if (decision == ExecutionRoute.HUB || decision == ExecutionRoute.CLOUD) {
+    if (ipAddress.isBlank()) {
+        etHubIp?.error = "Enter the hub address"
+        btnFinalUpload?.isEnabled = true
+        btnFinalUpload?.alpha = 1.0f
+        btnFinalUpload?.text = "⬆  Upload Task"
+        return@launch
+    }
+
     // Fast reachability check — fail in ~2s instead of 60s timeout
-    val baseUrl = if (ipAddress.startsWith("http")) ipAddress else "http://$ipAddress"
+    val baseUrl = normalizeHubAddress(ipAddress)
     val reachable = withContext(Dispatchers.IO) {
         var probe: java.net.HttpURLConnection? = null
         try {
@@ -458,15 +468,18 @@ class UploadFragment : Fragment() {
     if (offloadResponse.success) {
     val tierLabel = if (tier == "CLOUD") "Cloud" else "Hub"
     executionStatusMsg = "[$tierLabel OK] Round-trip: ${routeDuration}ms | Server compute: ${hubComputeTimeMs}ms"
-    finalProcessedUrl = offloadResponse.resultMsg ?: ""
+    finalProcessedUrl = offloadResponse.resultMsg.orEmpty()
+    resultFileType = offloadResponse.fileType
+    offloadResponse.errorMessage?.let { executionStatusMsg += " | $it" }
     } else {
     val tierLabel = if (tier == "CLOUD") "Cloud" else "Hub"
+    taskSucceeded = false
     executionStatusMsg = "[$tierLabel FAIL] ${offloadResponse.errorMessage}"
     }
     } else {
     // Local processing benchmark
     val localStart = System.currentTimeMillis()
-    runLocalBenchmarkCompute()
+    withContext(Dispatchers.Default) { runLocalBenchmarkCompute() }
     val localDone = System.currentTimeMillis()
     routeDuration = localDone - localStart
     lastLocalBenchmarkMs = routeDuration
@@ -481,8 +494,8 @@ class UploadFragment : Fragment() {
     btnFinalUpload?.alpha = 1.0f
     btnFinalUpload?.text = "⬆  Upload Task"
 
-    val logStr = "Mode: $selectedMode | Route: $decision | "+
-    "Size: ${"%.2f".format(actualFileSizeMB)}MB | Processing: $chosenMode\n$executionStatusMsg"
+    val logStr = "Mode: $uploadMode | Route: $decision | "+
+    "Size: ${"%.2f".format(uploadSizeMB)}MB | Processing: $chosenMode\n$executionStatusMsg"
 
     viewModel.addTask(title, logStr)
 
@@ -513,30 +526,31 @@ class UploadFragment : Fragment() {
     java.util.Locale.getDefault()).format(java.util.Date())
     val recordedMs = if (hubComputeTimeMs > 0L) hubComputeTimeMs else routeDuration
 
-    viewModel.addFile(
+    if (taskSucceeded) viewModel.addFile(
     FileModel(
-    fileName = "$title$extStr",
-    fileSize = "${"%.2f".format(actualFileSizeMB)} MB",
+    fileName = title + (Uri.parse(finalProcessedUrl).lastPathSegment
+        ?.substringAfterLast('.', "")?.takeIf { it.isNotBlank() }?.let { ".$it" } ?: extStr),
+    fileSize = "${"%.2f".format(uploadSizeMB)} MB",
     fileDate = today,
-    fileType = prettyFileType,
+    fileType = resultFileType.ifBlank { prettyFileType },
     processedUrl = finalProcessedUrl,
     description = taskDesc.ifEmpty { "$chosenMode processing" },
     processingTimeMs = recordedMs,
-    dataSizeMB = actualFileSizeMB,
-    taskType = selectedMode,
+    dataSizeMB = uploadSizeMB,
+    taskType = uploadMode,
     executionNode = dbNode
     )
     )
 
     // ── Log to SQLite ─────────────────────────────────────────────
     val taskEndMs = System.currentTimeMillis()
-    val dbDataType = when (selectedMode) {
+    val dbDataType = when (uploadMode) {
     "COMPOSITE"-> "COMPOSITE"
     "COMPLEX"-> "COMPLEX"
     "DIRECT REDIRECTION"-> "SIMPLE"
     else -> "COMPOSITE"
     }
-    val dbStatus = if (executionStatusMsg.contains("FAIL")) "FAILURE" else "SUCCESS"
+    val dbStatus = if (taskSucceeded) "SUCCESS" else "FAILURE"
     kotlinx.coroutines.withContext(Dispatchers.IO) {
     logRepo.insertLog(
     taskName = title,
@@ -545,7 +559,7 @@ class UploadFragment : Fragment() {
     startTimeMs = taskStartMs,
     endTimeMs = taskEndMs,
     status = dbStatus,
-    inputSizeMB = actualFileSizeMB
+    inputSizeMB = uploadSizeMB
     )
     }
 

@@ -294,6 +294,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
 
     # ─── 4. IMAGE ────────────────────────────────────────────────────────────
     if any(filename.endswith(ext) for ext in ('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.tiff')):
+        image_name = os.path.splitext(file_obj.name)[0] + '.jpg'
         print(f"    Image detected, applying mode: {image_mode}")
         try:
             image = Image.open(file_obj).convert('RGB')
@@ -345,7 +346,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
 
 
                 _, enc = cv2.imencode('.jpg', cv_img)
-                out_name = f"processed_{timestamp}_{image_mode.lower()}_{file_obj.name}"
+                out_name = f"processed_{timestamp}_{image_mode.lower()}_{image_name}"
                 file_url = _save_and_url(enc.tobytes(), out_name)
                 mode_label = f'Object Detection ({len(faces)} found)'
                 print(f"    Object Detection: {len(faces)} face(s) found.")
@@ -382,7 +383,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
                     processed.save(buf2, format='JPEG')
                     processed_bytes = buf2.getvalue()
                     print("    Edge Detection: PIL fallback used.")
-                out_name = f"processed_{timestamp}_{image_mode.lower()}_{file_obj.name}"
+                out_name = f"processed_{timestamp}_{image_mode.lower()}_{image_name}"
                 file_url = _save_and_url(processed_bytes, out_name)
                 return {
                     'status': 'success',
@@ -452,7 +453,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
             buffer = io.BytesIO()
             fmt = 'JPEG'
             processed.save(buffer, format=fmt)
-            out_name = f"processed_{timestamp}_{image_mode.lower()}_{file_obj.name}"
+            out_name = f"processed_{timestamp}_{image_mode.lower()}_{image_name}"
             file_url = _save_and_url(buffer.getvalue(), out_name)
             print(f"    Mode '{image_mode}' applied to {image.width}x{image.height} image.")
             return {
@@ -470,7 +471,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
             try:
                 buf_orig = io.BytesIO()
                 image.convert('RGB').save(buf_orig, format='JPEG')
-                out_name = f"processed_{timestamp}_original_fallback_{file_obj.name}"
+                out_name = f"processed_{timestamp}_original_fallback_{image_name}"
                 file_url = _save_and_url(buf_orig.getvalue(), out_name)
                 return {
                     'status': 'partial',

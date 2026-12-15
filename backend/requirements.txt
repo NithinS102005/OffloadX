@@ -4,3 +4,7 @@ django-cors-headers
 firebase-admin
 Pillow
 python-dotenv
+numpy
+opencv-python-headless
+PyPDF2
+requests
