@@ -1,11 +1,8 @@
-<p align="center">
-  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" alt="OffloadX app icon">
-</p>
-
 <h1 align="center">OffloadX</h1>
 <p align="center">Benchmark on-device and remote computation from Android.</p>
 
 <p align="center">
+  <a href="#install-the-preview">Download APK</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -15,17 +12,19 @@
 
 OffloadX pairs a native Kotlin Android client with a Django compute hub on your laptop. It lets you send files for processing over your local network, retrieve generated results, and compare processing times across execution tiers.
 
+## Install the preview
+
+[Download the OffloadX preview APK](https://github.com/Pratik0182/OffloadX/releases/download/v1.0.0-preview.1/OffloadX-preview.apk) for Android 8.0 or newer. The preview skips account setup. Follow the [hub setup guide](backend/README_SERVER.md) to test processing and downloads over your local network.
+
 ## Screenshots
 
+Captured from the preview APK running on an Android 14 emulator.
+
 <p align="center">
-  <img src="assets/w1/WhatsApp%20Image%202026-01-30%20at%2011.25.07%20(1).jpeg" width="175" alt="OffloadX Android screenshot 1">
-  <img src="assets/w1/WhatsApp%20Image%202026-01-30%20at%2011.25.07%20(2).jpeg" width="175" alt="OffloadX Android screenshot 2">
-  <img src="assets/w1/WhatsApp%20Image%202026-01-30%20at%2011.25.07%20(3).jpeg" width="175" alt="OffloadX Android screenshot 3">
-</p>
-<p align="center">
-  <img src="assets/w1/WhatsApp%20Image%202026-01-30%20at%2011.25.07%20(4).jpeg" width="175" alt="OffloadX Android screenshot 4">
-  <img src="assets/w1/WhatsApp%20Image%202026-01-30%20at%2011.25.07%20(5).jpeg" width="175" alt="OffloadX Android screenshot 5">
-  <img src="assets/w1/WhatsApp%20Image%202026-01-30%20at%2011.25.07.jpeg" width="175" alt="OffloadX Android screenshot 6">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.0.0-preview.1/upload.png" width="175" alt="OffloadX Upload">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.0.0-preview.1/downloads.png" width="175" alt="OffloadX Downloads">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.0.0-preview.1/statistics.png" width="175" alt="OffloadX Statistics">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.0.0-preview.1/profile.png" width="175" alt="OffloadX Profile">
 </p>
 
 ## Quick start

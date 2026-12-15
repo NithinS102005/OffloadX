@@ -1,7 +1,11 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.jetbrains.kotlin.android)
-    id("com.google.gms.google-services")
+}
+
+val preview = providers.gradleProperty("offloadxPreview").map { it.toBoolean() }.getOrElse(false)
+if (!preview) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -9,7 +13,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.offload.offloadx"
+        applicationId = if (preview) "com.offload.offloadx.preview" else "com.offload.offloadx"
+        buildConfigField("boolean", "PREVIEW", preview.toString())
+        if (preview) {
+            resValue("string", "default_web_client_id", "")
+        }
         minSdk = 26
         targetSdk = 34
         versionCode = 1
@@ -31,6 +39,7 @@ android {
     buildFeatures {
         // This is crucial for your Fragments to recognize 'binding'
         viewBinding = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -43,6 +52,12 @@ android {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if (preview) variant.enable = false
     }
 }
 
