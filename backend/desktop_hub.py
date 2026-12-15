@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import sys
+import traceback
 from threading import Thread
 from urllib.parse import urlencode
 
@@ -87,11 +89,17 @@ def launch():
 
 
 if __name__ == "__main__":
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, 'w')
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, 'w')
     try:
         launch()
     except Exception as error:
-        import sys
         if "--smoke" in sys.argv:
-            raise
+            folder = Path(sys.argv[sys.argv.index("--smoke") + 1])
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "startup-error.txt").write_text(traceback.format_exc(), encoding="utf-8")
+            sys.exit(1)
         from tkinter import messagebox
         messagebox.showerror("OffloadX Hub", f"Could not start the hub.\n{error}")

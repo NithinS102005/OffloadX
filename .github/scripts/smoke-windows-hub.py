@@ -15,12 +15,17 @@ with TemporaryDirectory() as temp:
     with subprocess.Popen([str(binary.resolve()), "--smoke", temp]) as process:
         try:
             connection = Path(temp, "connection.json")
+            error_log = Path(temp, "startup-error.txt")
             for attempt in range(90):
+                if error_log.exists():
+                    raise RuntimeError(error_log.read_text(encoding="utf-8"))
                 if connection.exists():
                     break
                 if process.poll() is not None:
                     raise RuntimeError("Packaged hub quit before startup")
                 time.sleep(1)
+            if not connection.exists():
+                raise TimeoutError("Packaged Hub did not publish its address within 90 seconds")
             config = json.loads(connection.read_text(encoding="utf-8"))
             base = f"http://{config['address']}"
             auth = {"Authorization": f"Bearer {config['token']}"}
