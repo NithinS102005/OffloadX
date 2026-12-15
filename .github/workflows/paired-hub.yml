@@ -56,6 +56,8 @@ jobs:
           python -m PyInstaller --noconfirm --onedir --windowed --name "OffloadX Hub"
           --paths backend --collect-submodules django
           --collect-submodules core --collect-submodules offloadx_server
+          --hidden-import offloadx_server.pairing --hidden-import offloadx_server.urls
+          --hidden-import core.urls --hidden-import core.migrations.0001_initial
           --collect-submodules rest_framework --collect-submodules corsheaders
           --collect-submodules waitress --copy-metadata djangorestframework
           backend/desktop_hub.py
