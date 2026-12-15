@@ -111,6 +111,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
 
+SERVE_LOCAL_MEDIA = os.environ.get('SERVE_LOCAL_MEDIA', 'false').lower() == 'true'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
