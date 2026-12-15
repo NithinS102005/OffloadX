@@ -133,7 +133,14 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         }
 
         // --- Show REAL user data from Firebase ---
-        val user = FirebaseAuth.getInstance().currentUser
+        val user = if (BuildConfig.PREVIEW) null else FirebaseAuth.getInstance().currentUser
+        if (BuildConfig.PREVIEW) {
+            tvUserName.text = "Preview"
+            tvUserEmail.text = "Account features are disabled"
+            listOf(btnPass, btnLogout, btnEditProfile, btnDeleteAccount).forEach {
+                it.visibility = View.GONE
+            }
+        }
         if (user != null) {
             tvUserName.text  = user.displayName ?: "User"
             tvUserEmail.text = user.email ?: "No email"
