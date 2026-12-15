@@ -1,6 +1,5 @@
 package com.example.offload
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -10,15 +9,12 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.widget.SwitchCompat
 import androidx.fragment.app.Fragment
-import androidx.navigation.fragment.findNavController
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import android.net.Uri
 import android.widget.EditText
 import android.widget.LinearLayout
 import com.google.android.material.imageview.ShapeableImageView
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.UserProfileChangeRequest
 
 class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
@@ -79,7 +75,7 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         val prefs = requireActivity().getSharedPreferences("OffloadXPrefs", android.content.Context.MODE_PRIVATE)
 
         // --- Hub IP Configuration ---
-        val currentIp = prefs.getString("hub_ip", "192.168.1.100:8000")
+        val currentIp = prefs.getString("hub_ip", "")
         tvCurrentHubIp.text = currentIp
 
         btnSetHubIp.setOnClickListener {
@@ -132,19 +128,9 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
 
-        // --- Show REAL user data from Firebase ---
-        val user = if (BuildConfig.PREVIEW) null else FirebaseAuth.getInstance().currentUser
-        if (BuildConfig.PREVIEW) {
-            tvUserName.text = "Preview"
-            tvUserEmail.text = "Account features are disabled"
-            listOf(btnPass, btnLogout, btnEditProfile, btnDeleteAccount).forEach {
-                it.visibility = View.GONE
-            }
-        }
-        if (user != null) {
-            tvUserName.text  = user.displayName ?: "User"
-            tvUserEmail.text = user.email ?: "No email"
-        }
+        tvUserName.text = "OffloadX"
+        tvUserEmail.text = "Local device"
+        listOf(btnPass, btnLogout, btnEditProfile, btnDeleteAccount).forEach { it.visibility = View.GONE }
 
         // --- Dark Mode Toggle ---
         val isDark = prefs.getBoolean("dark_mode", AppCompatDelegate.getDefaultNightMode() == AppCompatDelegate.MODE_NIGHT_YES)
@@ -159,85 +145,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             }
         }
 
-        // --- Change Password (Navigate to Fragment) ---
-        btnPass.setOnClickListener {
-            try {
-                findNavController().navigate(R.id.changePasswordFragment)
-            } catch (e: Exception) {
-                Toast.makeText(context, "Navigation Error: ${e.message}", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        // --- Edit Profile Name ---
-        btnEditProfile.setOnClickListener {
-            val input = EditText(requireContext())
-            input.setText(tvUserName.text.toString())
-            val container = LinearLayout(requireContext())
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.setMargins(60, 20, 60, 20)
-            input.layoutParams = params
-            container.addView(input)
-
-            AlertDialog.Builder(requireContext())
-                .setTitle("Edit Display Name")
-                .setView(container)
-                .setPositiveButton("Save") { _, _ ->
-                    val newName = input.text.toString().trim()
-                    if (newName.isNotEmpty() && user != null) {
-                        val profileUpdates = UserProfileChangeRequest.Builder()
-                            .setDisplayName(newName)
-                            .build()
-                        user.updateProfile(profileUpdates).addOnCompleteListener { task ->
-                            if (task.isSuccessful) {
-                                tvUserName.text = newName
-                                Toast.makeText(context, "Name updated!", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, "Failed to update: ${task.exception?.message}", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
-
-        // --- Delete Account ---
-        btnDeleteAccount.setOnClickListener {
-            AlertDialog.Builder(requireContext())
-                .setTitle("Delete Account")
-                .setMessage("Are you absolutely sure? This action is permanent and cannot be undone.")
-                .setPositiveButton("Delete Forever") { _, _ ->
-                    if (user != null) {
-                        user.delete().addOnCompleteListener { task ->
-                            if (task.isSuccessful) {
-                                // Clear data
-                                val gso = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
-                                    com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
-                                ).build()
-                                val googleSignInClient = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(requireActivity(), gso)
-                                googleSignInClient.signOut()
-
-                                prefs.edit().clear().apply()
-
-                                Toast.makeText(context, "Account deleted successfully.", Toast.LENGTH_LONG).show()
-
-                                val intent = Intent(requireContext(), LoginActivity::class.java)
-                                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                                startActivity(intent)
-                                requireActivity().finish()
-                            } else {
-                                Toast.makeText(context, "Delete failed. Please log out, log back in, and try again. Error: ${task.exception?.message}", Toast.LENGTH_LONG).show()
-                            }
-                        }
-                    }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
-
         // --- Privacy Policy ---
         view.findViewById<LinearLayout>(R.id.btnPrivacyPolicyLayout)?.setOnClickListener {
             showPrivacyPolicyDialog()
@@ -248,71 +155,12 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             showHelpSupportDialog()
         }
 
-        // --- Logout ---
-        btnLogout.setOnClickListener {
-            AlertDialog.Builder(requireContext())
-                .setTitle("Logout")
-                .setMessage("Are you sure you want to log out?")
-                .setPositiveButton("Yes") { _, _ ->
-                    FirebaseAuth.getInstance().signOut()
-                    
-                    // Sign out of Google completely to force account picker next time
-                    val gso = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(
-                        com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN
-                    ).build()
-                    val googleSignInClient = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(requireActivity(), gso)
-                    googleSignInClient.signOut()
-
-                    val intent = Intent(requireContext(), LoginActivity::class.java)
-                    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    startActivity(intent)
-                    requireActivity().finish()
-                }
-                .setNegativeButton("No", null)
-                .show()
-        }
     }
 
     // ── Privacy Policy Dialog ─────────────────────────────────────────────────
     private fun showPrivacyPolicyDialog() {
         val policy = """
-OffloadX Privacy Policy
-Last updated: April 2026
-
-1. DATA WE COLLECT
-   • Authentication data: your email address and display name via Firebase Auth.
-   • Files you upload for edge processing (images, videos, PDFs, text).
-   • Device metrics: battery level and network type (used locally for routing decisions — never sent to external servers).
-   • Task history: locally stored on your device via SQLite.
-
-2. HOW WE USE YOUR DATA
-   • Files are uploaded to your configured Edge Node (a local server on your own network) or to our simulated cloud endpoint solely for the purpose of processing.
-   • Processed results are stored under the /media/processed/ folder on your Edge Node and are accessible only to you via the app.
-   • We do NOT sell, rent, or share your data with any third parties.
-
-3. DATA STORAGE AND RETENTION
-   • Processed files remain on the Edge Node until you or the server administrator deletes them.
-   • Firebase Auth tokens are managed by Google Firebase and are subject to Google's Privacy Policy.
-   • Local task history can be cleared from the Downloads tab at any time.
-
-4. SECURITY
-   • All hub communication occurs over your local WiFi network.
-   • We recommend running the Edge Node server only on trusted private networks.
-   • No plaintext passwords are stored — authentication is handled by Firebase.
-
-5. YOUR RIGHTS
-   • You may delete your account at any time from the Profile screen, which removes your authentication record from Firebase.
-   • You may clear all local history via the Downloads tab.
-   • For any data removal requests, contact us at offloadxhelp@gmail.com.
-
-6. CHILDREN'S PRIVACY
-   OffloadX is not intended for children under 13. We do not knowingly collect data from minors.
-
-7. CHANGES TO THIS POLICY
-   We may update this policy from time to time. Significant changes will be notified in-app.
-
-8. CONTACT
-   Email: offloadxhelp@gmail.com
+Files and processing results stay on the laptop you connect to. Task history is stored on this phone. OffloadX does not require an account. Use a trusted private Wi-Fi network for pairing and transfers.
         """.trimIndent()
 
         AlertDialog.Builder(requireContext())
@@ -335,13 +183,13 @@ Contact Us
 FREQUENTLY ASKED QUESTIONS
 
 Q: The edge node shows "Not connected"?
-A: Make sure your laptop server is running (run_server.bat) and your phone is on the same WiFi. Set the correct IP in Profile → Hub IP Address.
+A: Open OffloadX Hub on your laptop and connect both devices to the same private Wi-Fi. In Upload, tap Pair with laptop and scan the QR code.
 
 Q: Processing fails with a timeout?
 A: Large video files may take time. Increase the read timeout or try a smaller file. Make sure the server console shows no errors.
 
 Q: Can I use cloud mode without a laptop?
-A: Yes! Select "Auto" routing - if WiFi is available and you check "Cloud Backup", it routes to the simulated cloud endpoint automatically.
+A: Cloud simulation runs on the paired laptop.
 
 Q: How do I clear my processed file history?
 A: Go to the Downloads tab → triple-dot menu → Clear All.

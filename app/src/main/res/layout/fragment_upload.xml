@@ -285,6 +285,12 @@
                         android:inputType="textUri" />
                 </com.google.android.material.textfield.TextInputLayout>
 
+                <Button
+                    android:id="@+id/btnPairHub"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Pair with laptop" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

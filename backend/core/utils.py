@@ -834,36 +834,3 @@ def _run_face_detection_video(cap, tmp_path, file_obj, timestamp, save_and_url) 
 # =============================================================================
 # Firebase Integration
 # =============================================================================
-
-def push_result_to_firebase(task_id: str, device_id: str, result: dict) -> str:
-    """
-    Pushes the computation result to Firebase Firestore for persistent storage.
-    Returns the Firestore document path.
-    
-    If Firebase is not initialized, returns empty string (graceful fallback).
-    """
-    try:
-        import firebase_admin
-        from firebase_admin import firestore
-
-        if not firebase_admin._apps:
-            print("Firebase not initialized. Skipping push to Firestore.")
-            return ''
-
-        db = firestore.client()
-        doc_ref = db.collection('compute_results').document(str(task_id))
-        doc_ref.set({
-            'task_id': str(task_id),
-            'device_id': device_id,
-            'result': result,
-            'computed_at': firestore.SERVER_TIMESTAMP,
-            'status': 'COMPLETED',
-        })
-
-        path = f"compute_results/{task_id}"
-        print(f"Result pushed to Firebase: {path}")
-        return path
-
-    except Exception as e:
-        print(f"Firebase push failed: {e}")
-        return ''

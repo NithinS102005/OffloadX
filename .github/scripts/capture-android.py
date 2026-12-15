@@ -1,13 +1,13 @@
-"""Install the preview and capture screens from the running Android app."""
+"""Install the app and capture screens from the running Android app."""
 from pathlib import Path
 import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
 
-PACKAGE = "com.offload.offloadx.preview"
+PACKAGE = "com.offload.offloadx"
 APK = Path("app/build/outputs/apk/debug/app-debug.apk")
-OUTPUT = Path("preview")
+OUTPUT = Path("android-release")
 
 
 def adb(*args):
@@ -47,7 +47,7 @@ def capture(filename, marker, tab=None):
 def main():
     OUTPUT.mkdir(exist_ok=True)
     adb("install", "-r", str(APK))
-    adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.example.offload.LoginActivity")
+    adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.example.offload.MainActivity")
     capture("upload.png", "etTaskTitle")
     capture("downloads.png", "etSearch", "navigation_download")
     capture("statistics.png", "tvNodeStatus", "navigation_stats")

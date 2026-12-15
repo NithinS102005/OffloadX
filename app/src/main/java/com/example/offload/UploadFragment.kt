@@ -78,6 +78,18 @@ class UploadFragment : Fragment() {
     }
     }
 
+    private val pairHub = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+        val contents = result.contents ?: return@registerForActivityResult
+        val ctx = context ?: return@registerForActivityResult
+        val address = saveHubPairing(ctx, contents)
+        if (address != null) {
+            etHubIp?.setText(address)
+            Toast.makeText(ctx, "Laptop paired", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(ctx, "Scan the QR code shown by OffloadX Hub", Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreateView(
     inflater: LayoutInflater,
     container: ViewGroup?,
@@ -113,7 +125,14 @@ class UploadFragment : Fragment() {
     btnFinalUpload?.alpha = 0.4f
 
     val prefs = requireActivity().getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
-    etHubIp?.setText(prefs.getString("hub_ip", "192.168.1.100:8000"))
+    etHubIp?.setText(prefs.getString("hub_ip", ""))
+    view.findViewById<Button>(R.id.btnPairHub).setOnClickListener {
+        pairHub.launch(com.journeyapps.barcodescanner.ScanOptions().apply {
+            setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+            setPrompt("Scan the QR code on your laptop")
+            setBeepEnabled(false)
+        })
+    }
 
 
 
@@ -433,6 +452,7 @@ class UploadFragment : Fragment() {
         var probe: java.net.HttpURLConnection? = null
         try {
             probe = java.net.URL("$baseUrl/api/health/").openConnection() as java.net.HttpURLConnection
+            authorizeHubConnection(ctx, probe)
             probe.connectTimeout = 2000
             probe.readTimeout = 2000
             probe.requestMethod = "GET"
