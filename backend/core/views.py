@@ -2,11 +2,12 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.utils import timezone
+from django.conf import settings
 
 from rest_framework.parsers import MultiPartParser, FormParser
 from .models import ComputeTask, ComputeLog
 from .serializers import ComputeTaskSerializer, ComputeRequestSerializer, FileComputeRequestSerializer
-from .utils import process_compute_task, push_result_to_firebase
+from .utils import process_compute_task
 from .cloud_simulator import simulate_cloud_composite, simulate_cloud_complex, simulate_cloud_image
 
 
@@ -34,7 +35,6 @@ class ComputeView(APIView):
     This is SYNCHRONOUS for low latency -- the app sends data and gets
     the result back in the same HTTP response.
     
-    Optionally pushes result to Firebase for persistent storage.
     """
     def post(self, request, format=None):
         serializer = ComputeRequestSerializer(data=request.data)
@@ -69,22 +69,11 @@ class ComputeView(APIView):
                 message=f"Completed in {compute_result['processing_time_ms']}ms"
             )
 
-            # Push to Firebase (non-blocking; if it fails, result is still returned)
-            firebase_path = push_result_to_firebase(
-                task_id=str(task.id),
-                device_id=device_id,
-                result=compute_result['result'],
-            )
-            if firebase_path:
-                task.firebase_result_path = firebase_path
-                task.save()
-
             return Response({
                 'task_id': str(task.id),
                 'status': 'COMPLETED',
                 'processing_time_ms': compute_result['processing_time_ms'],
                 'result': compute_result['result'],
-                'firebase_path': firebase_path,
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
@@ -394,9 +383,6 @@ class HubHealthView(APIView):
     computation or process locally.
     """
     def get(self, request, format=None):
-        import firebase_admin
-        firebase_status = 'connected' if firebase_admin._apps else 'not_configured'
-
         total_tasks = ComputeTask.objects.count()
         completed = ComputeTask.objects.filter(status='COMPLETED')
         avg_time = None
@@ -407,7 +393,7 @@ class HubHealthView(APIView):
         return Response({
             'status': 'online',
             'role': 'computational_node',
-            'firebase': firebase_status,
+            'pairing_required': bool(settings.HUB_TOKEN),
             'stats': {
                 'total_tasks_processed': total_tasks,
                 'avg_processing_time_ms': avg_time,

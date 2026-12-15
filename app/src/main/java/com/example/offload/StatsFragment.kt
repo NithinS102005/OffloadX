@@ -223,9 +223,10 @@ class StatsFragment : Fragment() {
     // -------------------------------------------------------------------------
 
     private fun runLocalVsHubBenchmark() {
-        val prefs = requireActivity().getSharedPreferences("OffloadXPrefs", android.content.Context.MODE_PRIVATE)
+        val appContext = requireContext().applicationContext
+        val prefs = appContext.getSharedPreferences("OffloadXPrefs", android.content.Context.MODE_PRIVATE)
         val ip = prefs.getString("hub_ip", "192.168.1.100:8000") ?: "192.168.1.100:8000"
-        val baseUrl = if (ip.startsWith("http")) ip else "http://$ip"
+        val baseUrl = normalizeHubAddress(ip)
 
         btnRunBenchmark?.isEnabled = false
         btnRunBenchmark?.text = "Running..."
@@ -257,6 +258,7 @@ class StatsFragment : Fragment() {
                 }
                 val url = URL("$baseUrl/api/compute/")
                 val conn = url.openConnection() as java.net.HttpURLConnection
+                authorizeHubConnection(appContext, conn)
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.doOutput = true
@@ -296,6 +298,7 @@ class StatsFragment : Fragment() {
                 }
                 val url = URL("$baseUrl/api/cloud/compute/")
                 val conn = url.openConnection() as java.net.HttpURLConnection
+                authorizeHubConnection(appContext, conn)
                 conn.requestMethod = "POST"
                 conn.setRequestProperty("Content-Type", "application/json")
                 conn.doOutput = true
@@ -444,9 +447,10 @@ class StatsFragment : Fragment() {
     // -------------------------------------------------------------------------
 
     private fun pingEdgeNode() {
-        val prefs = requireActivity().getSharedPreferences("OffloadXPrefs", android.content.Context.MODE_PRIVATE)
+        val appContext = requireContext().applicationContext
+        val prefs = appContext.getSharedPreferences("OffloadXPrefs", android.content.Context.MODE_PRIVATE)
         val ip = prefs.getString("hub_ip", "192.168.1.100:8000") ?: "192.168.1.100:8000"
-        val baseUrl = if (ip.startsWith("http")) ip else "http://$ip"
+        val baseUrl = normalizeHubAddress(ip)
 
         btnPingNode?.isEnabled = false
         btnPingNode?.text = "..."
@@ -457,6 +461,7 @@ class StatsFragment : Fragment() {
             try {
                 val url = URL("$baseUrl/api/system-info/")
                 val conn = url.openConnection() as HttpURLConnection
+                authorizeHubConnection(appContext, conn)
                 conn.connectTimeout = 5000
                 conn.readTimeout = 5000
                 conn.requestMethod = "GET"
@@ -502,6 +507,7 @@ class StatsFragment : Fragment() {
                 try {
                     val url2 = URL("$baseUrl/")
                     val conn2 = url2.openConnection() as HttpURLConnection
+                    authorizeHubConnection(appContext, conn2)
                     conn2.connectTimeout = 3000
                     conn2.readTimeout = 3000
                     val latencyMs = System.currentTimeMillis() - startTime

@@ -46,6 +46,7 @@ class HubOffloadClient(private val context: Context) {
             val boundary = "OffloadX-${UUID.randomUUID()}"
             val request = URL("$baseUrl$apiPath").openConnection() as HttpURLConnection
             connection = request
+            authorizeHubConnection(context, request)
             request.requestMethod = "POST"
             request.doOutput = true
             request.connectTimeout = if (executionTier == "CLOUD") 90_000 else 60_000

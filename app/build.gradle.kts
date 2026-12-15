@@ -3,25 +3,16 @@ plugins {
     alias(libs.plugins.jetbrains.kotlin.android)
 }
 
-val preview = providers.gradleProperty("offloadxPreview").map { it.toBoolean() }.getOrElse(false)
-if (!preview) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
 android {
     namespace = "com.example.offload"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = if (preview) "com.offload.offloadx.preview" else "com.offload.offloadx"
-        buildConfigField("boolean", "PREVIEW", preview.toString())
-        if (preview) {
-            resValue("string", "default_web_client_id", "")
-        }
+        applicationId = "com.offload.offloadx"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -39,7 +30,6 @@ android {
     buildFeatures {
         // This is crucial for your Fragments to recognize 'binding'
         viewBinding = true
-        buildConfig = true
     }
 
     compileOptions {
@@ -52,12 +42,6 @@ android {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
-    }
-}
-
-androidComponents {
-    beforeVariants(selector().withBuildType("release")) { variant ->
-        if (preview) variant.enable = false
     }
 }
 
@@ -76,12 +60,7 @@ dependencies {
     // Charting
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
 
-    // Firebase
-    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    implementation("com.google.firebase:firebase-auth-ktx")
-
-    // Google Sign-In
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
