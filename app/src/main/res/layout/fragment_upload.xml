@@ -138,7 +138,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Configuration"
+                    android:text="Job settings"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
@@ -228,7 +228,7 @@
                     android:id="@+id/tvAutoRouteInfo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Decision Engine will automatically choose the best node (Local / Hub / Cloud) based on battery, network, and file size."
+                    android:text="Automatic routing uses your paired laptop when available."
                     android:textSize="12sp"
                     android:textColor="@color/text_secondary"
                     android:paddingStart="4dp"
@@ -269,7 +269,7 @@
                             android:id="@+id/cbCloud"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Hub / Cloud"
+                            android:text="Laptop"
                             android:textColor="@color/text_primary"
                             app:buttonTint="@color/primary_color"
                             android:layout_marginStart="16dp" />
@@ -331,7 +331,7 @@
                     android:layout_height="wrap_content"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
-                    android:text="Select File for Upload"
+                    android:text="Choose a file"
                     android:gravity="center" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -341,7 +341,7 @@
             android:id="@+id/btnFinalUpload"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="⬆  Upload Task"
+            android:text="Process file"
             android:textColor="@color/white_color"
             android:textSize="16sp"
             android:textStyle="bold"

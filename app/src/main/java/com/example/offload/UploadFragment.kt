@@ -448,7 +448,7 @@ class UploadFragment : Fragment() {
 
     btnFinalUpload?.isEnabled = false
     btnFinalUpload?.alpha = 0.4f
-    btnFinalUpload?.text = "Processing..."  // overrides "Upload Task"
+    btnFinalUpload?.text = "Processing…"  // overrides "Upload Task"
 
     uploadJob = viewLifecycleOwner.lifecycleScope.launch {
     val start = System.currentTimeMillis()
@@ -457,7 +457,7 @@ class UploadFragment : Fragment() {
     // ── Quick connectivity pre-check for Hub/Cloud routes ──────────────
     val decision: ExecutionRoute = if (selectedImageMode == "UPSCALE_3X" && mimeType.startsWith("image/")) {
     ExecutionRoute.HUB
-    } else if (isAutoRouting && ipAddress.startsWith("https://") && netType != NetworkType.OFFLINE) {
+    } else if (isAutoRouting && ipAddress.startsWith("https://")) {
     ExecutionRoute.HUB
     } else if (isAutoRouting) {
     // Decision engine decides automatically
@@ -486,7 +486,7 @@ class UploadFragment : Fragment() {
         Toast.makeText(context, "Pair with your laptop first", Toast.LENGTH_LONG).show()
         btnFinalUpload?.isEnabled = true
         btnFinalUpload?.alpha = 1.0f
-        btnFinalUpload?.text = "⬆  Upload Task"
+        btnFinalUpload?.text = "Process file"
         return@launch
     }
 
@@ -510,7 +510,7 @@ class UploadFragment : Fragment() {
             if (!isAdded) return@withContext
             btnFinalUpload?.isEnabled = true
             btnFinalUpload?.alpha = 1.0f
-            btnFinalUpload?.text = "⬆  Upload Task"
+            btnFinalUpload?.text = "Process file"
             Toast.makeText(context, "Hub unreachable at $ipAddress", Toast.LENGTH_LONG).show()
         }
         return@launch
@@ -557,7 +557,7 @@ class UploadFragment : Fragment() {
 
     btnFinalUpload?.isEnabled = true
     btnFinalUpload?.alpha = 1.0f
-    btnFinalUpload?.text = "⬆  Upload Task"
+    btnFinalUpload?.text = "Process file"
 
     val logStr = "Mode: $uploadMode | Route: $decision | "+
     "Size: ${"%.2f".format(uploadSizeMB)}MB | Processing: $chosenMode\n$executionStatusMsg"
@@ -599,7 +599,7 @@ class UploadFragment : Fragment() {
     fileDate = today,
     fileType = resultFileType.ifBlank { prettyFileType },
     processedUrl = finalProcessedUrl,
-    description = taskDesc.ifEmpty { "$chosenMode processing" },
+    description = taskDesc.ifEmpty { executionStatusMsg },
     processingTimeMs = recordedMs,
     dataSizeMB = uploadSizeMB,
     taskType = uploadMode,
