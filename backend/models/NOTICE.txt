@@ -1,0 +1,4 @@
+Super Resolution, sub-pixel convolutional neural network
+ONNX Model Zoo. Apache License, Version 2.0.
+https://huggingface.co/onnxmodelzoo/super-resolution-10
+Based on Shi et al., https://arxiv.org/abs/1609.05158

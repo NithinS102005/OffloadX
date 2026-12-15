@@ -84,10 +84,48 @@ class UploadFragment : Fragment() {
         val address = saveHubPairing(ctx, contents)
         if (address != null) {
             etHubIp?.setText(address)
-            Toast.makeText(ctx, "Laptop paired", Toast.LENGTH_SHORT).show()
+            refreshHubStatus()
+            Toast.makeText(ctx, "Laptop saved", Toast.LENGTH_SHORT).show()
         } else {
             Toast.makeText(ctx, "Scan the QR code shown by OffloadX Hub", Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun refreshHubStatus() {
+        val status = view?.findViewById<TextView>(R.id.tvHubStatus) ?: return
+        val address = etHubIp?.text?.toString().orEmpty()
+        val ctx = requireContext().applicationContext
+        if (address.isBlank()) {
+            status.text = "Pair with your laptop to process files"
+            return
+        }
+        status.text = "Checking laptop…"
+        viewLifecycleOwner.lifecycleScope.launch {
+            val reachable = withContext(Dispatchers.IO) {
+                runCatching {
+                    val request = java.net.URL("${normalizeHubAddress(address)}/api/health/")
+                        .openConnection() as java.net.HttpURLConnection
+                    try {
+                        authorizeHubConnection(ctx, request)
+                        request.connectTimeout = 4000
+                        request.readTimeout = 4000
+                        request.responseCode == 200
+                    } finally {
+                        request.disconnect()
+                    }
+                }.getOrDefault(false)
+            }
+            if (etHubIp?.text?.toString() == address) {
+                status.text = if (reachable) "Laptop connected" else "Laptop offline · check OffloadX Hub and Tailscale"
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val prefs = requireContext().getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
+        etHubIp?.setText(prefs.getString("hub_ip", ""))
+        refreshHubStatus()
     }
 
     override fun onCreateView(
@@ -126,6 +164,7 @@ class UploadFragment : Fragment() {
 
     val prefs = requireActivity().getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
     etHubIp?.setText(prefs.getString("hub_ip", ""))
+    refreshHubStatus()
     view.findViewById<Button>(R.id.btnPairHub).setOnClickListener {
         pairHub.launch(com.journeyapps.barcodescanner.ScanOptions().apply {
             setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
@@ -304,6 +343,7 @@ class UploadFragment : Fragment() {
 
     private fun showImageModeDialog(onModeChosen: (String) -> Unit) {
     val modeLabels = arrayOf(
+    "Upscale photo 3× · laptop GPU",
     "Grayscale",
     "Object Detection (Face)",
     "Edge Detection",
@@ -313,9 +353,9 @@ class UploadFragment : Fragment() {
     "Invert (Negative)"
     )
     val modeValues = arrayOf(
-    "GRAYSCALE", "OBJECT_DETECTION", "EDGE_DETECT", "BLUR", "SHARPEN", "SEPIA", "INVERT"
+    "UPSCALE_3X", "GRAYSCALE", "OBJECT_DETECTION", "EDGE_DETECT", "BLUR", "SHARPEN", "SEPIA", "INVERT"
     )
-    var idx = modeValues.indexOf(selectedImageMode).takeIf { it >= 0 } ?: 0
+    var idx = modeValues.indexOf(selectedImageMode).takeIf { it >= 0 && selectedImageMode != "GRAYSCALE" } ?: 0
 
     com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
     .setTitle("Choose Image Processing")
@@ -415,7 +455,11 @@ class UploadFragment : Fragment() {
     val taskStartMs = start
 
     // ── Quick connectivity pre-check for Hub/Cloud routes ──────────────
-    val decision: ExecutionRoute = if (isAutoRouting) {
+    val decision: ExecutionRoute = if (selectedImageMode == "UPSCALE_3X" && mimeType.startsWith("image/")) {
+    ExecutionRoute.HUB
+    } else if (isAutoRouting && ipAddress.startsWith("https://") && netType != NetworkType.OFFLINE) {
+    ExecutionRoute.HUB
+    } else if (isAutoRouting) {
     // Decision engine decides automatically
     val engine = DecisionEngine()
     engine.decide(
@@ -439,7 +483,7 @@ class UploadFragment : Fragment() {
 
     if (decision == ExecutionRoute.HUB || decision == ExecutionRoute.CLOUD) {
     if (ipAddress.isBlank()) {
-        etHubIp?.error = "Enter the hub address"
+        Toast.makeText(context, "Pair with your laptop first", Toast.LENGTH_LONG).show()
         btnFinalUpload?.isEnabled = true
         btnFinalUpload?.alpha = 1.0f
         btnFinalUpload?.text = "⬆  Upload Task"
@@ -488,6 +532,7 @@ class UploadFragment : Fragment() {
     if (offloadResponse.success) {
     val tierLabel = if (tier == "CLOUD") "Cloud" else "Hub"
     executionStatusMsg = "[$tierLabel OK] Round-trip: ${routeDuration}ms | Server compute: ${hubComputeTimeMs}ms"
+    offloadResponse.computeDevice?.let { executionStatusMsg += " | $it" }
     finalProcessedUrl = offloadResponse.resultMsg.orEmpty()
     resultFileType = offloadResponse.fileType
     offloadResponse.errorMessage?.let { executionStatusMsg += " | $it" }

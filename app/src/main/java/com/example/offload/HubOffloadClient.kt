@@ -96,7 +96,7 @@ class HubOffloadClient(private val context: Context) {
             } else {
                 null
             }
-            OffloadResult(true, resultUrl, message, processingMs, tier, result.optString("file_type"))
+            OffloadResult(true, resultUrl, message, processingMs, tier, result.optString("file_type"), result.optString("compute_device").takeIf { it.isNotEmpty() })
         } catch (e: CancellationException) {
             throw e
         } catch (e: java.net.SocketTimeoutException) {
@@ -131,5 +131,6 @@ data class OffloadResult(
     val errorMessage: String?,
     val serverProcessingTimeMs: Long = 0L,
     val executionTier: String = "HUB",
-    val fileType: String = ""
+    val fileType: String = "",
+    val computeDevice: String? = null
 )

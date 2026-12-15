@@ -10,24 +10,32 @@ internal fun saveHubPairing(context: Context, contents: String): String? {
     if (qr.scheme != "offloadx" || qr.host != "pair") return null
     val address = qr.getQueryParameter("address") ?: return null
     val token = qr.getQueryParameter("token") ?: return null
-    if (!token.matches(Regex("[A-Za-z0-9_-]{43}")) ||
-        !address.matches(Regex("""(?:[0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]{1,5}"""))
-    ) return null
-    val url = URL("http://$address")
-    if (url.port !in 1..65535 || url.host.split('.').any { it.toInt() !in 0..255 }) return null
+    if (!token.matches(Regex("[A-Za-z0-9_-]{43}"))) return null
+    val origin = pairedOrigin(normalizeHubAddress(address)) ?: return null
     context.getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE).edit()
-        .putString("hub_ip", address)
-        .putString("paired_hub", "http://$address")
+        .putString("hub_ip", origin)
+        .putString("paired_hub", origin)
         .putString("hub_token", token)
         .apply()
-    return address
+    return origin
+}
+
+internal fun pairedOrigin(destination: String): String? {
+    val url = runCatching { URL(destination) }.getOrNull() ?: return null
+    val host = url.host.lowercase()
+    if (url.userInfo != null || host.isEmpty() || url.port == 0 || url.port > 65535) return null
+    val localIp = host.matches(Regex("""(?:[0-9]{1,3}\.){3}[0-9]{1,3}""")) &&
+        host.split('.').all { it.toInt() in 0..255 }
+    if (url.protocol != "https" && !(url.protocol == "http" && localIp)) return null
+    val port = if (url.port == -1 || url.port == url.defaultPort) "" else ":${url.port}"
+    return "${url.protocol}://$host$port"
 }
 
 internal fun hubToken(context: Context, destination: String): String? {
-    val url = runCatching { URL(destination) }.getOrNull() ?: return null
+    val origin = pairedOrigin(destination) ?: return null
     val prefs = context.getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
     return prefs.getString("hub_token", null)?.takeIf {
-        url.userInfo == null && "${url.protocol}://${url.host}:${url.port}" == prefs.getString("paired_hub", null)
+        origin == prefs.getString("paired_hub", null)
     }
 }
 

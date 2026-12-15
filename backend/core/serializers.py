@@ -51,6 +51,7 @@ class FileComputeRequestSerializer(serializers.Serializer):
 
     image_mode = serializers.ChoiceField(
         choices=[
+            'UPSCALE_3X',
             'GRAYSCALE',        # Convert to greyscale
             'OBJECT_DETECTION', # Haar Cascade face/object detection
             'EDGE_DETECT',      # Canny edge detection
