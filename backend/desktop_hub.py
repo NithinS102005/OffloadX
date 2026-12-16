@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import traceback
+from queue import Empty, SimpleQueue
 from threading import Thread
 from urllib.parse import urlencode
 
@@ -92,8 +93,18 @@ def launch():
     qr = ttk.Label(frame)
     qr.pack(pady=10)
 
-    def refresh():
-        origin, message = tailscale_address()
+    results = SimpleQueue()
+
+    def probe():
+        results.put(tailscale_address())
+
+    def show_result():
+        try:
+            origin, message = results.get_nowait()
+        except Empty:
+            window.after(100, show_result)
+            return
+        retry.state(["!disabled"])
         status.configure(text=message)
         if origin:
             payload = "offloadx://pair?" + urlencode({"address": origin, "token": token})
@@ -103,6 +114,12 @@ def launch():
         else:
             qr.configure(image="")
             retry.configure(text="Retry Tailscale connection")
+
+    def refresh():
+        retry.state(["disabled"])
+        status.configure(text="Connecting to Tailscale…")
+        Thread(target=probe, daemon=True).start()
+        window.after(100, show_result)
 
     retry = ttk.Button(frame, text="Retry Tailscale connection", command=refresh)
     retry.pack()

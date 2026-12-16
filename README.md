@@ -20,7 +20,7 @@ OffloadX pairs a native Kotlin Android client with a Django compute hub on your 
 1. Install [Tailscale](https://tailscale.com/download) on the laptop and phone. Sign in to the same free personal tailnet and [enable HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) once.
 2. Extract the Windows ZIP and open **OffloadX Hub.exe**. The hub exposes its loopback server privately to your tailnet on HTTPS port 8443 and shows a pairing QR code.
 3. In OffloadX on Android, tap **Pair with laptop** and scan the code. OffloadX saves the laptop so you can use it again over mobile data or another Wi-Fi network. Keep Tailscale connected and the laptop Hub open.
-4. Select a small photo and run **Upscale photo 3×**. Find the output in **Downloads**. The job status reports GPU or CPU. Upscaling supports images up to 4 megapixels.
+4. Select a small photo and run **Upscale photo 3×**. Find the output in **Downloads**. The job status reports GPU or CPU. Upscaling supports images up to 4 megapixels and 21,833 pixels per side.
 
 The **Alpha** release is reused for testing. Its notes show the commit currently packaged. Stable releases are published separately when ready.
 

@@ -40,7 +40,7 @@ class UploadFragment : Fragment() {
     private var lastLocalBenchmarkMs: Long = 0L
 
     // Processing modes per file type (chosen by dialogs)
-    private var selectedImageMode: String = "GRAYSCALE"
+    private var selectedImageMode: String = "UPSCALE_3X"
     private var selectedPdfMode: String = "ANALYZE"
     private var selectedTextMode: String = "WORD_COUNT"
     private var selectedVideoMode: String = "FACE_DETECTION"
@@ -355,7 +355,7 @@ class UploadFragment : Fragment() {
     val modeValues = arrayOf(
     "UPSCALE_3X", "GRAYSCALE", "OBJECT_DETECTION", "EDGE_DETECT", "BLUR", "SHARPEN", "SEPIA", "INVERT"
     )
-    var idx = modeValues.indexOf(selectedImageMode).takeIf { it >= 0 && selectedImageMode != "GRAYSCALE" } ?: 0
+    var idx = modeValues.indexOf(selectedImageMode).takeIf { it >= 0 } ?: 0
 
     com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
     .setTitle("Choose Image Processing")
@@ -446,6 +446,22 @@ class UploadFragment : Fragment() {
     val uploadSizeMB = actualFileSizeMB
     val uploadMode = selectedMode
 
+    val manualRoute = if (isAutoRouting) null else {
+        if (cbCloud?.isChecked == true) ExecutionRoute.HUB else ExecutionRoute.LOCAL
+    }
+    val decision = DecisionEngine().decide(
+        dataSizeMB = uploadSizeMB,
+        batteryPercent = battery,
+        networkType = netType,
+        manualRoute = manualRoute
+    )
+    if (mimeType.startsWith("image/") && selectedImageMode == "UPSCALE_3X" &&
+        decision == ExecutionRoute.LOCAL
+    ) {
+        Toast.makeText(ctx, "3× upscaling needs the laptop. Check your routing settings.", Toast.LENGTH_LONG).show()
+        return
+    }
+
     btnFinalUpload?.isEnabled = false
     btnFinalUpload?.alpha = 0.4f
     btnFinalUpload?.text = "Processing…"  // overrides "Upload Task"
@@ -453,26 +469,6 @@ class UploadFragment : Fragment() {
     uploadJob = viewLifecycleOwner.lifecycleScope.launch {
     val start = System.currentTimeMillis()
     val taskStartMs = start
-
-    // ── Quick connectivity pre-check for Hub/Cloud routes ──────────────
-    val decision: ExecutionRoute = if (selectedImageMode == "UPSCALE_3X" && mimeType.startsWith("image/")) {
-    ExecutionRoute.HUB
-    } else if (isAutoRouting && ipAddress.startsWith("https://")) {
-    ExecutionRoute.HUB
-    } else if (isAutoRouting) {
-    // Decision engine decides automatically
-    val engine = DecisionEngine()
-    engine.decide(
-    taskName = title,
-    dataSizeMB = uploadSizeMB,
-    batteryPercent = battery,
-    networkType = netType,
-    isCloudBackupNeeded = false
-    )
-    } else {
-    // Manual: honour user checkbox
-    if (cbCloud?.isChecked == true) ExecutionRoute.HUB else ExecutionRoute.LOCAL
-    }
 
     var routeDuration = System.currentTimeMillis() - start
     var hubComputeTimeMs: Long = 0L
@@ -666,7 +662,7 @@ class UploadFragment : Fragment() {
     if (sizeIndex != -1 && cursor.moveToFirst()) {
     val sizeBytes = cursor.getLong(sizeIndex)
     actualFileSizeMB = sizeBytes / (1024.0 * 1024.0)
-    val fileName = cursor.getString(nameIndex) ?: "Unknown"
+    val fileName = if (nameIndex >= 0) cursor.getString(nameIndex) ?: "Unknown" else "Unknown"
 
     // No file size limit - OffloadX is designed for heavy workloads
 
@@ -697,8 +693,10 @@ class UploadFragment : Fragment() {
     val activeNetwork = cm.activeNetwork ?: return NetworkType.OFFLINE
     val caps = cm.getNetworkCapabilities(activeNetwork) ?: return NetworkType.OFFLINE
     return when {
-    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.WIFI
-    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.MOBILE
+    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) || cm.isActiveNetworkMetered -> NetworkType.MOBILE
+    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> NetworkType.WIFI
     else -> NetworkType.OFFLINE
     }
     }

@@ -9,6 +9,7 @@ from PIL import Image
 
 _MODEL = Path(__file__).resolve().parent.parent / "models" / "super-resolution-10.onnx"
 _TILE, _PAD, _SCALE = 224, 8, 3
+_JPEG_MAX_DIMENSION = 65_500
 _LOCK = Lock()
 
 
@@ -37,6 +38,8 @@ def upscale_image(image):
     width, height = image.size
     if width * height > 4_000_000:
         raise ValueError("Choose a photo of 4 megapixels or less for 3× upscaling.")
+    if max(width, height) * _SCALE > _JPEG_MAX_DIMENSION:
+        raise ValueError("Choose a photo no wider or taller than 21,833 pixels for 3× JPEG output.")
     y, cb, cr = image.convert("YCbCr").split()
     channel = np.asarray(y)
     output = np.empty((height * _SCALE, width * _SCALE), dtype=np.uint8)

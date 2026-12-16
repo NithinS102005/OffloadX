@@ -2,10 +2,16 @@ name: OffloadX rolling alpha
 on:
   push:
     branches: [release/rolling-alpha]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'backend/**'
+      - '.github/workflows/paired-hub.yml'
   workflow_dispatch:
 
 concurrency:
-  group: offloadx-rolling-alpha
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'offloadx-rolling-alpha' }}
   cancel-in-progress: false
 
 permissions:
