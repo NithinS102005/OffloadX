@@ -76,33 +76,13 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
         // --- Hub IP Configuration ---
         val currentIp = prefs.getString("hub_ip", "")
-        tvCurrentHubIp.text = currentIp
+        tvCurrentHubIp.text = currentIp?.takeIf { it.isNotBlank() } ?: "No laptop paired"
 
         btnSetHubIp.setOnClickListener {
-            val input = EditText(requireContext())
-            input.setText(tvCurrentHubIp.text.toString())
-            val container = LinearLayout(requireContext())
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.setMargins(60, 20, 60, 20)
-            input.layoutParams = params
-            container.addView(input)
-
             AlertDialog.Builder(requireContext())
-                .setTitle("Set Edge Node IP")
-                .setMessage("Enter the IP address and port of your server (e.g., 192.168.42.129:8000)")
-                .setView(container)
-                .setPositiveButton("Save") { _, _ ->
-                    val newIp = input.text.toString().trim()
-                    if (newIp.isNotEmpty()) {
-                        prefs.edit().putString("hub_ip", newIp).apply()
-                        tvCurrentHubIp.text = newIp
-                        Toast.makeText(context, "Hub IP updated!", Toast.LENGTH_SHORT).show()
-                    }
-                }
-                .setNegativeButton("Cancel", null)
+                .setTitle("Laptop connection")
+                .setMessage("Connect Tailscale on both devices. To pair or switch laptops, open Upload and tap Pair with laptop.")
+                .setPositiveButton("OK", null)
                 .show()
         }
 
@@ -160,7 +140,7 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
     // ── Privacy Policy Dialog ─────────────────────────────────────────────────
     private fun showPrivacyPolicyDialog() {
         val policy = """
-Files and processing results stay on the laptop you connect to. Task history is stored on this phone. OffloadX does not require an account. Use a trusted private Wi-Fi network for pairing and transfers.
+Files and processing results stay on the laptop you connect to. Task history is stored on this phone. OffloadX does not require an account. Transfers use the private connection to your paired laptop.
         """.trimIndent()
 
         AlertDialog.Builder(requireContext())
@@ -183,7 +163,7 @@ Contact Us
 FREQUENTLY ASKED QUESTIONS
 
 Q: The edge node shows "Not connected"?
-A: Open OffloadX Hub on your laptop and connect both devices to the same private Wi-Fi. In Upload, tap Pair with laptop and scan the QR code.
+A: Connect Tailscale on both devices and keep OffloadX Hub open on your laptop. In Upload, tap Pair with laptop and scan the QR code.
 
 Q: Processing fails with a timeout?
 A: Large video files may take time. Increase the read timeout or try a smaller file. Make sure the server console shows no errors.

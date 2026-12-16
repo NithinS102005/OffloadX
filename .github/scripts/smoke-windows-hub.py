@@ -40,7 +40,7 @@ with TemporaryDirectory() as temp:
             Image.new("RGB", (2, 2), "red").save(image, format="PNG")
             boundary = "offloadx-smoke"
             body = b""
-            for name, value in {"device_id": "smoke-test", "task_type": "IMAGE_GRAYSCALE"}.items():
+            for name, value in {"device_id": "smoke-test", "task_type": "IMAGE_GRAYSCALE", "image_mode": "UPSCALE_3X"}.items():
                 body += f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n".encode()
             body += f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="test.png"\r\n\r\n'.encode()
             body += image.getvalue() + f"\r\n--{boundary}--\r\n".encode()
@@ -50,7 +50,8 @@ with TemporaryDirectory() as temp:
             assert result["status"] == "COMPLETED", result
             with urlopen(Request(base + result["result"]["processed_url"], headers=auth), timeout=10) as response:
                 with Image.open(BytesIO(response.read())) as downloaded:
-                    assert downloaded.size == (2, 2)
-            print("Packaged Windows Hub rejected unpaired access and processed a paired upload and download.")
+                    assert downloaded.size == (6, 6)
+            assert result["result"]["compute_device"] in {"Laptop CPU", "Laptop GPU (DirectML)"}
+            print("Packaged Hub rejected unpaired access and upscaled and returned a paired upload.")
         finally:
             process.terminate()

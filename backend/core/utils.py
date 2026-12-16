@@ -300,7 +300,11 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
             image = Image.open(file_obj).convert('RGB')
             mode_label = image_mode
 
-            if image_mode == 'GRAYSCALE':
+            if image_mode == 'UPSCALE_3X':
+                from .upscale import upscale_image
+                processed, compute_device = upscale_image(image)
+                mode_label = 'Upscale photo 3×'
+            elif image_mode == 'GRAYSCALE':
                 # GRAYSCALE: convert to L then back to RGB so JPEG save is always 3-channel.
                 # Android image viewers reject single-channel (L-mode) JPEGs.
                 processed = image.convert('L').convert('RGB')
@@ -462,9 +466,12 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
                 'processed_url': file_url,
                 'file_type': 'image',
                 'mode': mode_label,
-                'dimensions': f"{image.width}x{image.height}",
+                'dimensions': f"{processed.width}x{processed.height}",
+                **({'compute_device': compute_device} if image_mode == 'UPSCALE_3X' else {}),
             }
         except Exception as e:
+            if image_mode == 'UPSCALE_3X':
+                return {'status': 'error', 'error_caught': str(e), 'mode': 'Upscale photo 3×'}
             print(f"    WARN: Image processing failed ({image_mode}): {e}. Storing original.")
             import traceback; traceback.print_exc()
             # Return the original image as fallback rather than falling through to generic handler

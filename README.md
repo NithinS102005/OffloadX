@@ -12,25 +12,25 @@
 
 OffloadX pairs a native Kotlin Android client with a Django compute hub on your laptop. It lets you send files for processing over your local network, retrieve generated results, and compare processing times across execution tiers.
 
-## Install
+## Install the alpha
 
-- **Windows x64** · [OffloadX-Hub-Windows-x64.zip](https://github.com/Pratik0182/OffloadX/releases/download/v1.1.0/OffloadX-Hub-Windows-x64.zip)
-- **Android 8.0 or newer** · [OffloadX.apk](https://github.com/Pratik0182/OffloadX/releases/download/v1.1.0/OffloadX.apk)
+- [OffloadX-Hub-Windows-x64.zip](https://github.com/Pratik0182/OffloadX/releases/download/alpha/OffloadX-Hub-Windows-x64.zip)
+- [OffloadX.apk](https://github.com/Pratik0182/OffloadX/releases/download/alpha/OffloadX.apk)
 
-1. Extract the Windows ZIP and double-click `OffloadX Hub.exe` inside the extracted folder. Keep the window open.
-2. Install the APK on your phone. Connect the phone and laptop to the same trusted private Wi-Fi. If Windows asks about firewall access, allow it on private networks.
-3. In the Android app, go to **Upload → Pair with laptop** and scan the QR code on the Hub window.
-4. Select a file and run a Hub task. Open **Downloads** to retrieve the result.
+1. Install [Tailscale](https://tailscale.com/download) on the laptop and phone. Sign in to the same free personal tailnet and [enable HTTPS certificates](https://tailscale.com/docs/how-to/set-up-https-certificates) once.
+2. Extract the Windows ZIP and open **OffloadX Hub.exe**. The hub exposes its loopback server privately to your tailnet on HTTPS port 8443 and shows a pairing QR code.
+3. In OffloadX on Android, tap **Pair with laptop** and scan the code. OffloadX saves the laptop so you can use it again over mobile data or another Wi-Fi network. Keep Tailscale connected and the laptop Hub open.
+4. Select a small photo and run **Upscale photo 3×**. Find the output in **Downloads**. The job status reports GPU or CPU. Upscaling supports images up to 4 megapixels.
 
-The Hub includes its Python runtime and creates its SQLite database on first launch. It does not require a Firebase or Supabase account. The QR code contains a credential for your local Hub. Keep it private. Transfers use HTTP on your local network.
+The **Alpha** release is reused for testing. Its notes show the commit currently packaged. Stable releases are published separately when ready.
 
 ## Screenshots
 
 <p align="center">
-  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.1.0/upload.png" width="175" alt="OffloadX Upload">
-  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.1.0/downloads.png" width="175" alt="OffloadX Downloads">
-  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.1.0/statistics.png" width="175" alt="OffloadX Statistics">
-  <img src="https://github.com/Pratik0182/OffloadX/releases/download/v1.1.0/profile.png" width="175" alt="OffloadX Profile">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/alpha/upload.png" width="175" alt="OffloadX Upload">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/alpha/downloads.png" width="175" alt="OffloadX Downloads">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/alpha/statistics.png" width="175" alt="OffloadX Statistics">
+  <img src="https://github.com/Pratik0182/OffloadX/releases/download/alpha/profile.png" width="175" alt="OffloadX Profile">
 </p>
 
 ## How it works

@@ -4,20 +4,35 @@ import json
 import os
 from pathlib import Path
 import secrets
-import socket
+import shutil
+import subprocess
 import sys
 import traceback
 from threading import Thread
 from urllib.parse import urlencode
 
 
-def local_address():
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        try:
-            probe.connect(("192.0.2.1", 80))
-            return probe.getsockname()[0]
-        except OSError:
-            return "127.0.0.1"
+def tailscale_address():
+    cli = shutil.which("tailscale") or Path(os.environ["ProgramFiles"]) / "Tailscale" / "tailscale.exe"
+    kwargs = {"capture_output": True, "text": True, "timeout": 20}
+    if os.name == "nt":
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+    try:
+        result = subprocess.run([cli, "status", "--json"], **kwargs)
+        status = json.loads(result.stdout)
+        if status.get("BackendState") != "Running":
+            return "", "Sign in to Tailscale on this laptop, then retry."
+        name = status["Self"]["DNSName"].rstrip(".")
+        if not name:
+            return "", "Enable MagicDNS in Tailscale, then retry."
+        result = subprocess.run(
+            [cli, "serve", "--bg", "--https=8443", "http://127.0.0.1:8000"], **kwargs
+        )
+        if result.returncode:
+            return "", "Enable HTTPS certificates in the Tailscale DNS settings, then retry."
+        return f"https://{name}:8443", "Ready to pair privately"
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return "", "Install and connect Tailscale, then retry."
 
 
 def configure_hub(data):
@@ -56,10 +71,9 @@ def launch():
     django.setup()
     call_command("migrate", interactive=False, verbosity=0)
 
-    host = "127.0.0.1" if args.smoke else local_address()
+    host = "127.0.0.1"
     server = create_server(get_wsgi_application(), host=host, port=0 if args.smoke else 8000)
     address = f"{host}:{server.effective_port}"
-    payload = "offloadx://pair?" + urlencode({"address": address, "token": token})
     if args.smoke:
         (data / "connection.json").write_text(
             json.dumps({"address": address, "token": token}), encoding="utf-8"
@@ -73,13 +87,28 @@ def launch():
     frame = ttk.Frame(window, padding=24)
     frame.pack()
     ttk.Label(frame, text="OffloadX Hub", font=("Segoe UI", 18, "bold")).pack(pady=(0, 10))
-    status = "Ready to pair" if host != "127.0.0.1" else "Connect to Wi-Fi and reopen the Hub"
-    ttk.Label(frame, text=status).pack()
-    ttk.Label(frame, text=address).pack(pady=6)
-    image = ImageTk.PhotoImage(qrcode.make(payload).get_image().convert("RGB"))
-    ttk.Label(frame, image=image).pack()
-    ttk.Label(frame, text="On your phone, open Upload and tap Pair with laptop.").pack()
-    ttk.Label(frame, text="Keep this window open while sending files.").pack(pady=6)
+    status = ttk.Label(frame, text="Connecting to Tailscale…", wraplength=320)
+    status.pack()
+    qr = ttk.Label(frame)
+    qr.pack(pady=10)
+
+    def refresh():
+        origin, message = tailscale_address()
+        status.configure(text=message)
+        if origin:
+            payload = "offloadx://pair?" + urlencode({"address": origin, "token": token})
+            qr.image = ImageTk.PhotoImage(qrcode.make(payload).get_image().convert("RGB"))
+            qr.configure(image=qr.image)
+            retry.configure(text="Refresh pairing")
+        else:
+            qr.configure(image="")
+            retry.configure(text="Retry Tailscale connection")
+
+    retry = ttk.Button(frame, text="Retry Tailscale connection", command=refresh)
+    retry.pack()
+    ttk.Label(frame, text="On your phone, tap Pair with laptop in OffloadX.").pack(pady=6)
+    ttk.Label(frame, text="Keep the Hub open while jobs are running.").pack()
+    window.after(100, refresh)
     ttk.Button(frame, text="Stop Hub", command=window.destroy).pack(pady=(10, 0))
     Thread(target=server.run, daemon=True).start()
     try:

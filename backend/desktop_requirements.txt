@@ -2,3 +2,4 @@
 PyInstaller
 qrcode
 waitress
+onnxruntime-directml
