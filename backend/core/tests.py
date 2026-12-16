@@ -78,3 +78,34 @@ class FileComputeTests(APITestCase):
         self.assertEqual(response.json()["status"], "FAILED")
         self.assertIn("21,833 pixels", response.json()["error"])
         session.assert_not_called()
+
+    def test_storyboard_returns_a_downloadable_contact_sheet(self):
+        from pathlib import Path
+
+        import cv2
+        import numpy as np
+
+        with TemporaryDirectory() as temp:
+            clip = Path(temp) / "sample.avi"
+            writer = cv2.VideoWriter(str(clip), cv2.VideoWriter_fourcc(*"MJPG"), 5, (32, 24))
+            self.assertTrue(writer.isOpened())
+            try:
+                for shade in range(16):
+                    writer.write(np.full((24, 32, 3), shade * 16, dtype=np.uint8))
+            finally:
+                writer.release()
+            response = self.client.post("/api/upload/", {
+                "device_id": "test-device",
+                "task_type": "IMAGE_GRAYSCALE",
+                "video_mode": "STORYBOARD",
+                "file": SimpleUploadedFile("sample.avi", clip.read_bytes(), "video/x-msvideo"),
+            }, format="multipart")
+
+        self.assertEqual(response.status_code, 200, response.json())
+        result = response.json()["result"]
+        self.assertEqual(result["frames_sampled"], 12)
+        download = self.client.get(result["processed_url"])
+        self.addCleanup(download.close)
+        self.assertEqual(download.status_code, 200)
+        with Image.open(BytesIO(b"".join(download.streaming_content))) as sheet:
+            self.assertEqual(sheet.size, (960, 840))

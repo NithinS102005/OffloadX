@@ -18,3 +18,7 @@ python manage.py test
 ```
 
 Keep Firebase service-account keys, local configuration and sample uploads out of commits. Use the [issue templates](https://github.com/Pratik0182/OffloadX/issues/new/choose) for bugs and feature requests.
+
+## Branches and releases
+
+Open focused PRs from short-lived branches. OffloadX uses `main` as its integration branch and `release/rolling-alpha` to publish test downloads. Stable versions are identified by release tags. Delete merged working branches after checking their commits are reachable from `main`. Keep open PR branches and the rolling release branch.

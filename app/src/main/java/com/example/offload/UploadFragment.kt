@@ -33,6 +33,7 @@ class UploadFragment : Fragment() {
 
     private val viewModel: SharedViewModel by activityViewModels()
 
+    private var selectedFileName = "Untitled file"
     private var selectedMode: String = "COMPOSITE"
     private var selectedUri: Uri? = null
     private var uploadJob: Job? = null
@@ -43,7 +44,7 @@ class UploadFragment : Fragment() {
     private var selectedImageMode: String = "UPSCALE_3X"
     private var selectedPdfMode: String = "ANALYZE"
     private var selectedTextMode: String = "WORD_COUNT"
-    private var selectedVideoMode: String = "FACE_DETECTION"
+    private var selectedVideoMode: String = "STORYBOARD"
 
     // Routing: true = Auto (decision engine), false = Manual
     private var isAutoRouting: Boolean = true
@@ -60,8 +61,6 @@ class UploadFragment : Fragment() {
     private var cbLocal: CheckBox? = null
     private var cbCloud: CheckBox? = null
     private var tvManualRouteInfo: TextView? = null
-    private var btnModeComposite: Button? = null
-    private var btnModeComplex: Button? = null
     private var btnSearchFile: MaterialCardView? = null
     private var btnFinalUpload: Button? = null
 
@@ -153,8 +152,6 @@ class UploadFragment : Fragment() {
     cbLocal = view.findViewById(R.id.cbLocal)
     cbCloud = view.findViewById(R.id.cbCloud)
     tvManualRouteInfo = view.findViewById(R.id.tvManualRouteInfo)
-    btnModeComposite = view.findViewById(R.id.btnModeComposite)
-    btnModeComplex = view.findViewById(R.id.btnModeComplex)
     btnSearchFile = view.findViewById(R.id.btnSearchFile)
     btnFinalUpload = view.findViewById(R.id.btnFinalUpload)
 
@@ -203,28 +200,22 @@ class UploadFragment : Fragment() {
     cbLocal?.setOnCheckedChangeListener { _, isChecked ->
     if (isChecked) {
     cbCloud?.isChecked = false
-    tvManualRouteInfo?.text = "Local: Process entirely on-device."
+    tvManualRouteInfo?.text = "Device benchmark: Run a synthetic test on this phone."
     }
     }
 
     cbCloud?.setOnCheckedChangeListener { _, isChecked ->
     if (isChecked) {
     cbLocal?.isChecked = false
-    tvManualRouteInfo?.text = "Hub/Cloud: Send to edge node or cloud server."
+    tvManualRouteInfo?.text = "Laptop: Send the selected file to your paired Hub."
     }
     }
 
-    // ── Execution Mode Buttons ─────────────────────────────────────────────
-    btnModeComposite?.setOnClickListener {
-    selectedMode = "COMPOSITE"
-    tvFileStatus?.text = "Select File for Upload"
-    activateModeButton(composite = true)
-    }
-
-    btnModeComplex?.setOnClickListener {
-    selectedMode = "COMPLEX"
-    tvFileStatus?.text = "Select File for Upload"
-    activateModeButton(composite = false)
+    view.findViewById<Button>(R.id.btnJobOptions).setOnClickListener { button ->
+        val options = view.findViewById<View>(R.id.jobOptions)
+        val opening = options.visibility != View.VISIBLE
+        options.visibility = if (opening) View.VISIBLE else View.GONE
+        (button as Button).text = if (opening) "Hide job options" else "Job options"
     }
 
     // ── File Picker ────────────────────────────────────────────────────────
@@ -239,16 +230,14 @@ class UploadFragment : Fragment() {
     return@setOnClickListener
     }
 
-    val title = etTaskTitle?.text.toString()
-    if (title.isEmpty()) {
-    etTaskTitle?.error = "Title Required"
-    return@setOnClickListener
+    val title = etTaskTitle?.text?.toString()?.trim().orEmpty().ifBlank {
+        selectedFileName.substringBeforeLast('.').ifBlank { "Untitled file" }
     }
 
     val ipAddress = etHubIp?.text?.toString()?.trim().orEmpty()
     // Validate manual routing selection
     if (!isAutoRouting && cbLocal?.isChecked != true && cbCloud?.isChecked != true) {
-    Toast.makeText(context, "Pick Local or Hub/Cloud", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, "Pick Device benchmark or Laptop", Toast.LENGTH_SHORT).show()
     return@setOnClickListener
     }
 
@@ -284,29 +273,6 @@ class UploadFragment : Fragment() {
     androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary))
     tvAutoRouteInfo?.visibility = View.GONE
     layoutManualOptions?.visibility = View.VISIBLE
-    }
-    }
-
-    private fun activateModeButton(composite: Boolean) {
-    val ctx = requireContext()
-    if (composite) {
-    btnModeComposite?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.primary_color))
-    btnModeComposite?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.white_color))
-    btnModeComplex?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.input_bg_color))
-    btnModeComplex?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary))
-    } else {
-    btnModeComplex?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.primary_color))
-    btnModeComplex?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.white_color))
-    btnModeComposite?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.input_bg_color))
-    btnModeComposite?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary))
     }
     }
 
@@ -367,13 +333,14 @@ class UploadFragment : Fragment() {
 
     private fun showVideoModeDialog(onModeChosen: (String) -> Unit) {
     val modeLabels = arrayOf(
-    "Face Detection (AI)",
+    "Video storyboard · timestamped contact sheet",
+    "Detect faces in video",
     "Frame Analytics (Edge density report)",
     "Thumbnail Extract (First clear frame)",
     "Passthrough (Store + link)"
     )
     val modeValues = arrayOf(
-    "FACE_DETECTION", "FRAME_ANALYTICS", "THUMBNAIL", "PASSTHROUGH"
+    "STORYBOARD", "FACE_DETECTION", "FRAME_ANALYTICS", "THUMBNAIL", "PASSTHROUGH"
     )
     var idx = modeValues.indexOf(selectedVideoMode).takeIf { it >= 0 } ?: 0
 
@@ -455,10 +422,10 @@ class UploadFragment : Fragment() {
         networkType = netType,
         manualRoute = manualRoute
     )
-    if (mimeType.startsWith("image/") && selectedImageMode == "UPSCALE_3X" &&
-        decision == ExecutionRoute.LOCAL
-    ) {
-        Toast.makeText(ctx, "3× upscaling needs the laptop. Check your routing settings.", Toast.LENGTH_LONG).show()
+    val requiresLaptop = (mimeType.startsWith("image/") && selectedImageMode == "UPSCALE_3X") ||
+        (mimeType.startsWith("video/") && selectedVideoMode == "STORYBOARD")
+    if (requiresLaptop && decision == ExecutionRoute.LOCAL) {
+        Toast.makeText(ctx, "This job needs the laptop. Check your routing settings.", Toast.LENGTH_LONG).show()
         return
     }
 
@@ -482,7 +449,7 @@ class UploadFragment : Fragment() {
         Toast.makeText(context, "Pair with your laptop first", Toast.LENGTH_LONG).show()
         btnFinalUpload?.isEnabled = true
         btnFinalUpload?.alpha = 1.0f
-        btnFinalUpload?.text = "Process file"
+        btnFinalUpload?.text = "Choose processing job"
         return@launch
     }
 
@@ -506,7 +473,7 @@ class UploadFragment : Fragment() {
             if (!isAdded) return@withContext
             btnFinalUpload?.isEnabled = true
             btnFinalUpload?.alpha = 1.0f
-            btnFinalUpload?.text = "Process file"
+            btnFinalUpload?.text = "Choose processing job"
             Toast.makeText(context, "Hub unreachable at $ipAddress", Toast.LENGTH_LONG).show()
         }
         return@launch
@@ -553,7 +520,7 @@ class UploadFragment : Fragment() {
 
     btnFinalUpload?.isEnabled = true
     btnFinalUpload?.alpha = 1.0f
-    btnFinalUpload?.text = "Process file"
+    btnFinalUpload?.text = "Choose processing job"
 
     val logStr = "Mode: $uploadMode | Route: $decision | "+
     "Size: ${"%.2f".format(uploadSizeMB)}MB | Processing: $chosenMode\n$executionStatusMsg"
@@ -655,6 +622,8 @@ class UploadFragment : Fragment() {
 
     private fun analyzeFile(uri: Uri) {
     val mimeType = requireContext().contentResolver.getType(uri) ?: ""
+    selectedFileName = "Untitled file"
+    actualFileSizeMB = 0.0
 
     requireContext().contentResolver.query(uri, null, null, null, null)?.use { cursor ->
     val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
@@ -664,7 +633,7 @@ class UploadFragment : Fragment() {
     actualFileSizeMB = sizeBytes / (1024.0 * 1024.0)
     val fileName = if (nameIndex >= 0) cursor.getString(nameIndex) ?: "Unknown" else "Unknown"
 
-    // No file size limit - OffloadX is designed for heavy workloads
+    selectedFileName = fileName
 
     val typHint = when {
     mimeType.contains("image") -> "Image"
@@ -715,8 +684,6 @@ class UploadFragment : Fragment() {
     cbLocal = null
     cbCloud = null
     tvManualRouteInfo = null
-    btnModeComposite = null
-    btnModeComplex = null
     btnSearchFile = null
     btnFinalUpload = null
     }
