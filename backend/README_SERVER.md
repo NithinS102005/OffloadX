@@ -1,6 +1,6 @@
 # Run the OffloadX hub from source
 
-For the packaged Windows Hub and QR pairing, use the [download and setup guide](../README.md#install). This page covers development.
+For the packaged Windows Hub and QR pairing, use the [download and setup guide](../README.md#install-the-alpha). This page covers development.
 
 The hub is a Django REST API for local development and LAN testing. Use it on a trusted network. Python 3.12 is the reference setup.
 
@@ -17,7 +17,7 @@ python manage.py migrate
 python run_server.py
 ```
 
-The launcher prints a LAN URL such as `http://192.168.1.5:8000/`. Enter the laptop's address in the Android app. Test it by opening `/api/health/` from the phone. For revisions without the local media route, set `DEBUG=true` in the local `backend/.env` file before starting the hub to enable result downloads.
+The launcher prints a LAN URL such as `http://192.168.1.5:8000/`. On Android, open **Profile → Laptop connection → Development server**, enter the LAN URL, and tap **Save**. Then select **Manual → Laptop** in Upload to test the server. Test it by opening `/api/health/` from the phone. For revisions without the local media route, set `DEBUG=true` in the local `backend/.env` file before starting the hub to enable result downloads.
 
 
 ## API

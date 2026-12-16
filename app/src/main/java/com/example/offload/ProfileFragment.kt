@@ -79,9 +79,36 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         tvCurrentHubIp.text = currentIp?.takeIf { it.isNotBlank() } ?: "No laptop paired"
 
         btnSetHubIp.setOnClickListener {
+            val address = EditText(requireContext()).apply {
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+                hint = "http://192.168.1.5:8000"
+                setSingleLine()
+            }
+            val editor = AlertDialog.Builder(requireContext())
+                .setTitle("Development server")
+                .setMessage("Enter the address printed by run_server.py. Use a trusted local network.")
+                .setView(address)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null)
+                .create()
+
             AlertDialog.Builder(requireContext())
                 .setTitle("Laptop connection")
                 .setMessage("Connect Tailscale on both devices. To pair or switch laptops, open Upload and tap Pair with laptop.")
+                .setNeutralButton("Development server") { _, _ ->
+                    editor.show()
+                    editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val rawAddress = address.text.toString().trim()
+                        val origin = pairedOrigin(normalizeHubAddress(rawAddress))
+                        if (origin == null) {
+                            address.error = "Enter a valid server address"
+                        } else {
+                            prefs.edit().putString("hub_ip", origin).apply()
+                            tvCurrentHubIp.text = origin
+                            editor.dismiss()
+                        }
+                    }
+                }
                 .setPositiveButton("OK", null)
                 .show()
         }

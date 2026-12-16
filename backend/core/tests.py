@@ -20,13 +20,14 @@ class FileComputeTests(APITestCase):
         settings.enable()
         self.addCleanup(settings.disable)
 
-    def upload(self, endpoint):
+    def upload(self, endpoint, size=(2, 2), **options):
         image = BytesIO()
-        Image.new('RGB', (2, 2), 'red').save(image, format='PNG')
+        Image.new('RGB', size, 'red').save(image, format='PNG')
         return self.client.post(endpoint, {
             'device_id': 'test-device',
             'task_type': 'IMAGE_GRAYSCALE',
             'file': SimpleUploadedFile('sample.png', image.getvalue(), 'image/png'),
+            **options,
         }, format='multipart')
 
     @override_settings(DEBUG=False)
@@ -70,3 +71,10 @@ class FileComputeTests(APITestCase):
         report = self.client.get('/api/report/').json()
         self.assertEqual(report['hub']['task_count'], 0)
         self.assertEqual(report['cloud']['task_count'], 0)
+
+    def test_upscale_rejects_dimensions_too_large_for_jpeg_before_inference(self):
+        with patch("core.upscale._session") as session:
+            response = self.upload("/api/upload/", size=(24000, 1), image_mode="UPSCALE_3X")
+        self.assertEqual(response.json()["status"], "FAILED")
+        self.assertIn("21,833 pixels", response.json()["error"])
+        session.assert_not_called()
