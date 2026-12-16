@@ -691,6 +691,22 @@ def _process_video(file_obj, video_mode: str, timestamp: int, save_and_url) -> d
             tmp_path = tmp.name
 
         cap = cv2.VideoCapture(tmp_path)
+        if video_mode == 'STORYBOARD':
+            try:
+                from .storyboard import render_storyboard
+                image, sample_count = render_storyboard(cap)
+                buffer = io.BytesIO()
+                image.save(buffer, format='JPEG', quality=88)
+                filename = f"storyboard_{timestamp}_{os.path.splitext(file_obj.name)[0]}.jpg"
+                return {
+                    'status': 'success', 'processed_url': save_and_url(buffer.getvalue(), filename),
+                    'file_type': 'image', 'mode': 'Video Storyboard',
+                    'frames_sampled': sample_count, 'compute_device': 'Laptop CPU',
+                }
+            finally:
+                cap.release()
+                os.remove(tmp_path)
+
         frame_count = 0
         best_frame = None
 

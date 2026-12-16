@@ -48,7 +48,7 @@ def main():
     OUTPUT.mkdir(exist_ok=True)
     adb("install", "-r", str(APK))
     adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/com.example.offload.MainActivity")
-    capture("upload.png", "etTaskTitle")
+    capture("upload.png", "btnPairHub")
     capture("downloads.png", "etSearch", "navigation_download")
     capture("statistics.png", "tvNodeStatus", "navigation_stats")
     capture("profile.png", "tvUserEmail", "navigation_profile")

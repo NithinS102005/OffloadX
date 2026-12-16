@@ -22,6 +22,8 @@ OffloadX pairs a native Kotlin Android client with a Django compute hub on your 
 3. In OffloadX on Android, tap **Pair with laptop** and scan the code. OffloadX saves the laptop so you can use it again over mobile data or another Wi-Fi network. Keep Tailscale connected and the laptop Hub open.
 4. Select a small photo and run **Upscale photo 3×**. Find the output in **Downloads**. The job status reports GPU or CPU. Upscaling supports images up to 4 megapixels and 21,833 pixels per side.
 
+For video, choose **Video storyboard** to get a timestamped contact sheet sampled across the clip. Use it to review long recordings without replaying them. Job options include a device benchmark and manual laptop routing.
+
 The **Alpha** release is reused for testing. Its notes show the commit currently packaged. Stable releases are published separately when ready.
 
 ## Screenshots

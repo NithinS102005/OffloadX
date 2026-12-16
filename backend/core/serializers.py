@@ -88,6 +88,7 @@ class FileComputeRequestSerializer(serializers.Serializer):
     video_mode = serializers.ChoiceField(
         choices=[
             'FACE_DETECTION',  # Haar Cascade ML face tracking analytics
+            'STORYBOARD',       # Timestamped contact sheet
             'FRAME_ANALYTICS', # Edge density / complexity per frame
             'THUMBNAIL',       # Extract first clear frame as thumbnail
             'PASSTHROUGH',     # Store video, return download URL
