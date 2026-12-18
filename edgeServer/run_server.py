@@ -48,7 +48,9 @@ def run_server():
     cmd = [python_exe, "manage.py", "runserver", "0.0.0.0:" + port]
     
     try:
-        subprocess.run(cmd, check=True)
+        server_env = os.environ.copy()
+        server_env.setdefault("SERVE_LOCAL_MEDIA", "true")
+        subprocess.run(cmd, check=True, cwd=os.path.dirname(os.path.abspath(__file__)), env=server_env)
     except KeyboardInterrupt:
         print("\nHub stopped.")
 

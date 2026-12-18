@@ -13,6 +13,106 @@
         android:padding="16dp"
         android:paddingBottom="40dp">
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-condensed"
+            android:text="Laptop workspace"
+            android:textSize="35sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="20dp"
+            android:orientation="vertical"
+            android:background="@drawable/hub_connection_panel"
+            android:padding="18dp">
+
+            <TextView
+                android:id="@+id/tvHubStatus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Pair with your laptop to process files"
+                android:textSize="16sp"
+                android:textColor="#F2FAFE" />
+
+            <Button
+                android:id="@+id/btnPairHub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Pair with laptop" />
+        </LinearLayout>
+
+        <!-- ══ File Picker ══ -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/btnSearchFile"
+            android:layout_width="match_parent"
+            android:layout_height="100dp"
+            android:layout_marginBottom="16dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:cardElevation="0dp"
+            app:strokeWidth="2dp"
+            app:strokeColor="@color/primary_color"
+            app:cardCornerRadius="16dp"
+            app:cardBackgroundColor="@color/bg_color">
+            
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center">
+                
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:src="@android:drawable/stat_sys_upload"
+                    app:tint="@color/primary_color"
+                    android:importantForAccessibility="no"
+                    android:layout_marginBottom="6dp"/>
+                <TextView
+                    android:id="@+id/tvFileStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:text="Choose a file"
+                    android:gravity="center" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- ══ Upload Button (pill shape) ══ -->
+        <Button
+            android:id="@+id/btnFinalUpload"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="Choose processing job"
+            android:textColor="@color/white_color"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:cornerRadius="28dp"
+            app:backgroundTint="@color/primary_color" />
+            
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp" />
+
+        <Button
+            android:id="@+id/btnJobOptions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Job options" />
+
+        <LinearLayout
+            android:id="@+id/jobOptions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
         <!-- ══ Task Details Card ══ -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
@@ -31,7 +131,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Task Details"
+                    android:text="New job"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
@@ -40,7 +140,7 @@
                 <com.google.android.material.textfield.TextInputLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="Task Title"
+                    android:hint="Job name (optional)"
                     app:hintTextColor="@color/text_secondary"
                     app:startIconDrawable="@android:drawable/ic_menu_edit"
                     app:startIconTint="@color/text_secondary"
@@ -104,50 +204,11 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Configuration"
+                    android:text="Job settings"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     android:textColor="@color/text_primary"
                     android:layout_marginBottom="12dp"/>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Execution Mode"
-                    android:textSize="13sp"
-                    android:textColor="@color/text_primary_variant"
-                    android:layout_marginBottom="8dp"/>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginBottom="16dp">
-
-                    <Button
-                        android:id="@+id/btnModeComposite"
-                        style="@style/Widget.Material3.Button"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_weight="1"
-                        android:text="Composite"
-                        android:textColor="@color/white_color"
-                        app:backgroundTint="@color/primary_color"
-                        app:cornerRadius="8dp"
-                        android:layout_marginEnd="4dp" />
-
-                    <Button
-                        android:id="@+id/btnModeComplex"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="44dp"
-                        android:layout_weight="1"
-                        android:text="Complex"
-                        android:textColor="@color/text_secondary"
-                        app:backgroundTint="@color/input_bg_color"
-                        app:cornerRadius="8dp"
-                        android:layout_marginStart="4dp"/>
-                </LinearLayout>
 
                 <!-- Routing Strategy -->
                 <TextView
@@ -194,7 +255,7 @@
                     android:id="@+id/tvAutoRouteInfo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Decision Engine will automatically choose the best node (Local / Hub / Cloud) based on battery, network, and file size."
+                    android:text="Automatic routing uses your paired laptop when available."
                     android:textSize="12sp"
                     android:textColor="@color/text_secondary"
                     android:paddingStart="4dp"
@@ -227,7 +288,7 @@
                             android:id="@+id/cbLocal"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Local"
+                            android:text="Device benchmark"
                             android:textColor="@color/text_primary"
                             app:buttonTint="@color/primary_color"/>
 
@@ -235,7 +296,7 @@
                             android:id="@+id/cbCloud"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Hub / Cloud"
+                            android:text="Laptop"
                             android:textColor="@color/text_primary"
                             app:buttonTint="@color/primary_color"
                             android:layout_marginStart="16dp" />
@@ -245,7 +306,7 @@
                         android:id="@+id/tvManualRouteInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Local: Process entirely on-device."
+                        android:text="Device benchmark: Run a synthetic test on this phone."
                         android:textSize="12sp"
                         android:textColor="@color/text_secondary"
                         android:paddingStart="4dp"
@@ -253,94 +314,17 @@
                         android:layout_marginBottom="4dp"/>
                 </LinearLayout>
 
-                <!-- Edge Node IP Address -->
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Edge Node IP Address"
-                    android:textSize="13sp"
-                    android:textColor="@color/text_primary_variant"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="4dp"/>
-                <com.google.android.material.textfield.TextInputLayout
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etHubIp"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="e.g., 192.168.1.5:8000"
-                    app:hintTextColor="@color/text_secondary"
-                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                    app:boxCornerRadiusTopStart="8dp"
-                    app:boxCornerRadiusTopEnd="8dp"
-                    app:boxCornerRadiusBottomStart="8dp"
-                    app:boxCornerRadiusBottomEnd="8dp"
-                    app:boxStrokeWidth="0dp"
-                    app:boxBackgroundColor="@color/input_bg_color">
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etHubIp"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textSize="14sp"
-                        android:textColor="@color/text_primary"
-                        android:paddingTop="12dp"
-                        android:paddingBottom="12dp"
-                        android:inputType="textUri" />
-                </com.google.android.material.textfield.TextInputLayout>
+                    android:visibility="gone" />
+
+
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- ══ File Picker ══ -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/btnSearchFile"
-            android:layout_width="match_parent"
-            android:layout_height="100dp"
-            android:layout_marginBottom="16dp"
-            android:clickable="true"
-            android:focusable="true"
-            app:cardElevation="0dp"
-            app:strokeWidth="2dp"
-            app:strokeColor="@color/primary_color"
-            app:cardCornerRadius="16dp"
-            app:cardBackgroundColor="@color/bg_color">
-            
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:gravity="center">
-                
-                <ImageView
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:src="@android:drawable/stat_sys_upload"
-                    app:tint="@color/primary_color"
-                    android:importantForAccessibility="no"
-                    android:layout_marginBottom="6dp"/>
-                <TextView
-                    android:id="@+id/tvFileStatus"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
-                    android:text="Select File for Upload"
-                    android:gravity="center" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- ══ Upload Button (pill shape) ══ -->
-        <Button
-            android:id="@+id/btnFinalUpload"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="⬆  Upload Task"
-            android:textColor="@color/white_color"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            app:cornerRadius="28dp"
-            app:backgroundTint="@color/primary_color" />
-            
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="24dp" />
-
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

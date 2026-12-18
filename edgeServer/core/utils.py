@@ -294,12 +294,17 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
 
     # ─── 4. IMAGE ────────────────────────────────────────────────────────────
     if any(filename.endswith(ext) for ext in ('.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.tiff')):
+        image_name = os.path.splitext(file_obj.name)[0] + '.jpg'
         print(f"    Image detected, applying mode: {image_mode}")
         try:
             image = Image.open(file_obj).convert('RGB')
             mode_label = image_mode
 
-            if image_mode == 'GRAYSCALE':
+            if image_mode == 'UPSCALE_3X':
+                from .upscale import upscale_image
+                processed, compute_device = upscale_image(image)
+                mode_label = 'Upscale photo 3×'
+            elif image_mode == 'GRAYSCALE':
                 # GRAYSCALE: convert to L then back to RGB so JPEG save is always 3-channel.
                 # Android image viewers reject single-channel (L-mode) JPEGs.
                 processed = image.convert('L').convert('RGB')
@@ -345,7 +350,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
 
 
                 _, enc = cv2.imencode('.jpg', cv_img)
-                out_name = f"processed_{timestamp}_{image_mode.lower()}_{file_obj.name}"
+                out_name = f"processed_{timestamp}_{image_mode.lower()}_{image_name}"
                 file_url = _save_and_url(enc.tobytes(), out_name)
                 mode_label = f'Object Detection ({num_objects} found)'
                 print(f"    Object Detection: {num_objects} object(s) found.")
@@ -382,7 +387,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
                     processed.save(buf2, format='JPEG')
                     processed_bytes = buf2.getvalue()
                     print("    Edge Detection: PIL fallback used.")
-                out_name = f"processed_{timestamp}_{image_mode.lower()}_{file_obj.name}"
+                out_name = f"processed_{timestamp}_{image_mode.lower()}_{image_name}"
                 file_url = _save_and_url(processed_bytes, out_name)
                 return {
                     'status': 'success',
@@ -452,7 +457,7 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
             buffer = io.BytesIO()
             fmt = 'JPEG'
             processed.save(buffer, format=fmt)
-            out_name = f"processed_{timestamp}_{image_mode.lower()}_{file_obj.name}"
+            out_name = f"processed_{timestamp}_{image_mode.lower()}_{image_name}"
             file_url = _save_and_url(buffer.getvalue(), out_name)
             print(f"    Mode '{image_mode}' applied to {image.width}x{image.height} image.")
             return {
@@ -461,16 +466,19 @@ def _process_image_file(file_obj, image_mode: str = 'GRAYSCALE',
                 'processed_url': file_url,
                 'file_type': 'image',
                 'mode': mode_label,
-                'dimensions': f"{image.width}x{image.height}",
+                'dimensions': f"{processed.width}x{processed.height}",
+                **({'compute_device': compute_device} if image_mode == 'UPSCALE_3X' else {}),
             }
         except Exception as e:
+            if image_mode == 'UPSCALE_3X':
+                return {'status': 'error', 'error_caught': str(e), 'mode': 'Upscale photo 3×'}
             print(f"    WARN: Image processing failed ({image_mode}): {e}. Storing original.")
             import traceback; traceback.print_exc()
             # Return the original image as fallback rather than falling through to generic handler
             try:
                 buf_orig = io.BytesIO()
                 image.convert('RGB').save(buf_orig, format='JPEG')
-                out_name = f"processed_{timestamp}_original_fallback_{file_obj.name}"
+                out_name = f"processed_{timestamp}_original_fallback_{image_name}"
                 file_url = _save_and_url(buf_orig.getvalue(), out_name)
                 return {
                     'status': 'partial',
@@ -683,6 +691,22 @@ def _process_video(file_obj, video_mode: str, timestamp: int, save_and_url) -> d
             tmp_path = tmp.name
 
         cap = cv2.VideoCapture(tmp_path)
+        if video_mode == 'STORYBOARD':
+            try:
+                from .storyboard import render_storyboard
+                image, sample_count = render_storyboard(cap)
+                buffer = io.BytesIO()
+                image.save(buffer, format='JPEG', quality=88)
+                filename = f"storyboard_{timestamp}_{os.path.splitext(file_obj.name)[0]}.jpg"
+                return {
+                    'status': 'success', 'processed_url': save_and_url(buffer.getvalue(), filename),
+                    'file_type': 'image', 'mode': 'Video Storyboard',
+                    'frames_sampled': sample_count, 'compute_device': 'Laptop CPU',
+                }
+            finally:
+                cap.release()
+                os.remove(tmp_path)
+
         frame_count = 0
         best_frame = None
 
@@ -833,36 +857,3 @@ def _run_face_detection_video(cap, tmp_path, file_obj, timestamp, save_and_url) 
 # =============================================================================
 # Firebase Integration
 # =============================================================================
-
-def push_result_to_firebase(task_id: str, device_id: str, result: dict) -> str:
-    """
-    Pushes the computation result to Firebase Firestore for persistent storage.
-    Returns the Firestore document path.
-    
-    If Firebase is not initialized, returns empty string (graceful fallback).
-    """
-    try:
-        import firebase_admin
-        from firebase_admin import firestore
-
-        if not firebase_admin._apps:
-            print("Firebase not initialized. Skipping push to Firestore.")
-            return ''
-
-        db = firestore.client()
-        doc_ref = db.collection('compute_results').document(str(task_id))
-        doc_ref.set({
-            'task_id': str(task_id),
-            'device_id': device_id,
-            'result': result,
-            'computed_at': firestore.SERVER_TIMESTAMP,
-            'status': 'COMPLETED',
-        })
-
-        path = f"compute_results/{task_id}"
-        print(f"Result pushed to Firebase: {path}")
-        return path
-
-    except Exception as e:
-        print(f"Firebase push failed: {e}")
-        return ''

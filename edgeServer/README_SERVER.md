@@ -1,70 +1,36 @@
-# OffloadX Local Cloud Server
+# Run the OffloadX hub from source
 
-This is the backend server for the OffloadX application, built with Django. It simulates a cloud environment using your laptop's local storage and processing power.
+For the packaged Windows Hub and QR pairing, use the [download and setup guide](../README.md#install-the-alpha). This page covers development.
 
-## Prerequisites
+The hub is a Django REST API for local development and LAN testing. Use it on a trusted network. Python 3.12 is the reference setup.
 
-- **Python 3.8+** installed on your system.
-- **Firebase Service Account Key**:
-    1.  Go to your Firebase Console > Project Settings > Service Accounts.
-    2.  Generate a new private key.
-    3.  Save the file as `backend/serviceAccountKey.json`.
+```sh
+cd backend
+python -m venv venv
+```
 
-## Quick Start
+Activate your environment with `venv\Scripts\activate` on Windows or `source venv/bin/activate` on macOS/Linux, then run these commands.
 
-1.  **Run the Server**:
-    Double-click on `backend/run_server.bat`. 
-    
-    *Alternatively, run manually:*
-    ```bash
-    cd backend
-    python -m venv venv
-    venv\Scripts\activate
-    pip install -r requirements.txt
-    python manage.py migrate
-    python run_server.py
-    ```
+```sh
+python -m pip install -r requirements.txt
+python manage.py migrate
+python run_server.py
+```
 
-2.  **Server Address**:
-    The server will print its local IP address (e.g., `http://192.168.1.5:8000/`). Use this base URL in your Android/Flutter app.
+The launcher prints a LAN URL such as `http://192.168.1.5:8000/`. On Android, open **Profile → Laptop connection → Development server**, enter the LAN URL, and tap **Save**. Then select **Manual → Laptop** in Upload to test the server. Test it by opening `/api/health/` from the phone. For revisions without the local media route, set `DEBUG=true` in the local `backend/.env` file before starting the hub to enable result downloads.
 
-## API Endpoints
 
-### 1. Upload Task (JSON)
-- **URL**: `/api/compute/`
-- **Method**: `POST`
-- **Body**: JSON
-    - `data`: Payload
-    - `task_type`: 'COMPOSITE' or 'COMPLEX'.
+## API
 
-### 2. Upload File (Image Processing)
-- **URL**: `/api/upload/`
-- **Method**: `POST`
-- **Content-Type**: `multipart/form-data`
-- **Body**:
-    - `file`: The image file.
-    - `task_type`: 'IMAGE_GRAYSCALE'
-    - `device_id`: Your Device ID.
-- **Response**: JSON with processed file URL.
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/api/health/` | Check hub availability |
+| GET | `/api/system-info/` | Read hub hardware and OS details |
+| POST | `/api/compute/` | Run a JSON compute task |
+| POST | `/api/upload/` | Process a multipart upload |
+| POST | `/api/cloud/compute/` | Run a JSON task with simulated cloud latency |
+| POST | `/api/cloud/upload/` | Process a file with simulated cloud latency |
+| GET | `/api/status/<task_id>/` | Look up a recorded task |
+| GET | `/api/report/` | Compare server-side timing by tier |
 
-### 2. Check Status
-- **URL**: `/api/status/<task_id>/`
-- **Method**: `GET`
-- **Response**: JSON object with current status ('PENDING', 'PROCESSING', 'COMPLETED', 'FAILED').
-
-### 3. Download Result
-- **URL**: `/api/download/<task_id>/`
-- **Method**: `GET`
-- **Response**: The processed file download.
-
-## Logic Customization
-
-The processing logic is currently a mock implementation in `backend/core/utils.py`. 
-To implement real processing:
-1.  Open `backend/core/utils.py`.
-2.  Modify the `mock_processing` function (or rename/replace it) to perform the actual calculations or file transformations.
-3.  Ensure you save the output file to `media/processed/` and update the `OutputFile` record.
-
-## Firebase Integration
-
-If `serviceAccountKey.json` is present, Firebase Admin SDK is initialized in `settings.py`. You can use it in your views to send push notifications or verify auth tokens.
+Send `device_id`, `task_type` and `data` for JSON computation. Send `device_id`, `task_type=IMAGE_GRAYSCALE` and `file` for multipart uploads. The optional fields `image_mode`, `pdf_mode`, `text_mode` and `video_mode` select processing. When an output file is generated, the response includes its URL under `result.processed_url`.

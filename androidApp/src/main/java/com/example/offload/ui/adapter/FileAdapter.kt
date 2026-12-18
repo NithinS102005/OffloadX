@@ -1,7 +1,6 @@
 package com.example.offload.ui.adapter
 import com.example.offload.R
 
-import com.example.offload.ui.auth.*
 import com.example.offload.ui.main.*
 import com.example.offload.ui.adapter.*
 import com.example.offload.viewmodel.*
@@ -311,6 +310,7 @@ class FileAdapter(
                 }
                 
                 val request = android.app.DownloadManager.Request(uri)
+                hubToken(holder.itemView.context, url)?.let { request.addRequestHeader("Authorization", "Bearer $it") }
                 request.setTitle(currentFile.fileName)
                 request.setDescription("OffloadX Edge-Computed Result")
                 request.setMimeType(mime)

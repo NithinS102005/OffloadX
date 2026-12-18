@@ -52,6 +52,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'offloadx_server.pairing.require_hub_pairing',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     # CSRF disabled for API-only server (mobile app clients do not use sessions/cookies)
@@ -82,12 +83,12 @@ WSGI_APPLICATION = 'offloadx_server.wsgi.application'
 
 
 # Database
-# The Hub uses SQLite only for lightweight, temporary task tracking.
-# This is NOT the primary data store -- Firebase is.
+DATA_DIR = Path(os.environ.get('OFFLOADX_DATA_DIR', BASE_DIR))
+HUB_TOKEN = os.environ.get('OFFLOADX_HUB_TOKEN', '')
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': DATA_DIR / 'db.sqlite3',
     }
 }
 
@@ -111,8 +112,9 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
 
+SERVE_LOCAL_MEDIA = os.environ.get('SERVE_LOCAL_MEDIA', 'false').lower() == 'true'
 MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+MEDIA_ROOT = DATA_DIR / 'media'
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -145,24 +147,3 @@ REST_FRAMEWORK = {
 # =============================================================================
 DATA_UPLOAD_MAX_MEMORY_SIZE = 1048576000  # 1GB
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1048576000  # 1GB
-
-# =============================================================================
-# Firebase Configuration
-# =============================================================================
-# Firebase is the persistent cloud storage layer. The Hub pushes
-# computation results to Firestore after processing.
-# Place your serviceAccountKey.json in the backend/ directory.
-# =============================================================================
-
-import firebase_admin
-from firebase_admin import credentials
-
-FIREBASE_CREDENTIALS_PATH = os.path.join(BASE_DIR, 'serviceAccountKey.json')
-
-if os.path.exists(FIREBASE_CREDENTIALS_PATH):
-    cred = credentials.Certificate(FIREBASE_CREDENTIALS_PATH)
-    firebase_admin.initialize_app(cred)
-    print("[Hub] Firebase initialized successfully. Results will be pushed to Firestore.")
-else:
-    print(f"[Hub] WARNING: Firebase credentials not found at {FIREBASE_CREDENTIALS_PATH}")
-    print("[Hub] Results will still be returned directly to the app, but NOT persisted to cloud.")

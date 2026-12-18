@@ -2,12 +2,27 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from django.utils import timezone
+from django.conf import settings
 
 from rest_framework.parsers import MultiPartParser, FormParser
 from .models import ComputeTask, ComputeLog
 from .serializers import ComputeTaskSerializer, ComputeRequestSerializer, FileComputeRequestSerializer
-from .utils import process_compute_task, push_result_to_firebase
+from .utils import process_compute_task
 from .cloud_simulator import simulate_cloud_composite, simulate_cloud_complex, simulate_cloud_image
+
+
+def file_processing_failed(task, result, tier):
+    message = result.get('error_caught') or result.get('error') or result.get('mode') or 'File processing failed'
+    task.status = 'FAILED'
+    task.completed_at = timezone.now()
+    task.error_message = message
+    task.save(update_fields=['status', 'completed_at', 'error_message'])
+    return Response({
+        'task_id': str(task.id),
+        'status': 'FAILED',
+        'error': message,
+        'execution_tier': tier,
+    }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class ComputeView(APIView):
@@ -20,7 +35,6 @@ class ComputeView(APIView):
     This is SYNCHRONOUS for low latency -- the app sends data and gets
     the result back in the same HTTP response.
     
-    Optionally pushes result to Firebase for persistent storage.
     """
     def post(self, request, format=None):
         serializer = ComputeRequestSerializer(data=request.data)
@@ -55,22 +69,11 @@ class ComputeView(APIView):
                 message=f"Completed in {compute_result['processing_time_ms']}ms"
             )
 
-            # Push to Firebase (non-blocking; if it fails, result is still returned)
-            firebase_path = push_result_to_firebase(
-                task_id=str(task.id),
-                device_id=device_id,
-                result=compute_result['result'],
-            )
-            if firebase_path:
-                task.firebase_result_path = firebase_path
-                task.save()
-
             return Response({
                 'task_id': str(task.id),
                 'status': 'COMPLETED',
                 'processing_time_ms': compute_result['processing_time_ms'],
                 'result': compute_result['result'],
-                'firebase_path': firebase_path,
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
@@ -197,6 +200,8 @@ class CloudFileComputeView(APIView):
             processing_started_at=timezone.now(),
         )
 
+        ComputeLog.objects.create(task=task, level='INFO', message='[CLOUD] Received file upload')
+
         try:
             import time
             t0 = time.perf_counter()
@@ -204,6 +209,9 @@ class CloudFileComputeView(APIView):
                 file_obj, image_mode=image_mode,
                 pdf_mode=pdf_mode, text_mode=text_mode, video_mode=video_mode
             )
+            if result.get('status') == 'error':
+                return file_processing_failed(task, result, 'CLOUD')
+
             elapsed_ms = round((time.perf_counter() - t0) * 1000, 3)
 
             task.status = 'COMPLETED'
@@ -222,11 +230,7 @@ class CloudFileComputeView(APIView):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
-            task.status = 'FAILED'
-            task.error_message = str(e)
-            task.save()
-            return Response({'error': str(e), 'execution_tier': 'CLOUD'},
-                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return file_processing_failed(task, {'error': str(e)}, 'CLOUD')
 
 
 class PerformanceReportView(APIView):
@@ -246,13 +250,6 @@ class PerformanceReportView(APIView):
             .exclude(processing_time_ms__isnull=True)
         )
 
-        # Separate cloud vs hub by checking task source path (cloud tasks have cloud flag)
-        # We tag cloud tasks by checking if they were handled by CloudComputeView
-        # For now we distinguish by a naming convention: task records with >= 80ms overhead
-        # have cloud overhead baked in. Instead, report both pools:
-        hub_qs  = hub_stats.filter(task_type__in=['COMPOSITE', 'COMPLEX'])
-        # Cloud tasks are those processed through the /cloud/ endpoints — same DB table
-        # We can differentiate via ComputeLog messages containing '[CLOUD]'
         cloud_task_ids = (
             ComputeLog.objects
             .filter(message__startswith='[CLOUD]')
@@ -337,6 +334,10 @@ class FileComputeView(APIView):
                 video_mode=video_mode,
             )
 
+            result = compute_result.get('result', compute_result)
+            if result.get('status') == 'error':
+                return file_processing_failed(task, result, 'HUB')
+
             task.status = 'COMPLETED'
             task.completed_at = timezone.now()
             task.processing_time_ms = compute_result.get('processing_time_ms', 0)
@@ -350,18 +351,11 @@ class FileComputeView(APIView):
                 'task_id': str(task.id),
                 'status': 'COMPLETED',
                 'processing_time_ms': task.processing_time_ms,
-                'result': compute_result.get('result', compute_result), # Clean up hierarchy
+                'result': result,
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
-            task.status = 'FAILED'
-            task.error_message = str(e)
-            task.save()
-            
-            print(f"[HUB] FAILED: {str(e)}")
-            print("="*70 + "\n")
-            
-            return Response({'error': str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return file_processing_failed(task, {'error': str(e)}, 'HUB')
 
 
 class TaskStatusView(APIView):
@@ -389,9 +383,6 @@ class HubHealthView(APIView):
     computation or process locally.
     """
     def get(self, request, format=None):
-        import firebase_admin
-        firebase_status = 'connected' if firebase_admin._apps else 'not_configured'
-
         total_tasks = ComputeTask.objects.count()
         completed = ComputeTask.objects.filter(status='COMPLETED')
         avg_time = None
@@ -402,7 +393,7 @@ class HubHealthView(APIView):
         return Response({
             'status': 'online',
             'role': 'computational_node',
-            'firebase': firebase_status,
+            'pairing_required': bool(settings.HUB_TOKEN),
             'stats': {
                 'total_tasks_processed': total_tasks,
                 'avg_processing_time_ms': avg_time,

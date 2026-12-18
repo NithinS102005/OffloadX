@@ -1,26 +1,24 @@
-Firstly, thank you for considering contributing to OffloadX.
+# Contributing to OffloadX
 
-## Local Environment Setup
-OffloadX is a split-architecture project (Android + Django). Heres how to get everything setup:
+The Android app lives in `app/` and the Django hub lives in `backend/`. Start with the [quick start](README.md#quick-start) and the [hub setup guide](backend/README_SERVER.md).
 
-## Django backend 
-1. Clone the repo.
-2. Setup venv and activate it.
-3. Install dependencies (Ensure you have NVIDIA GPU with cuda cores support).
-4. Database setup:
-`python manage.py migrate`
-5. Launch server: `python manage.py runserver 0.0.0.0:8000`
+## Before opening a pull request
 
-## Android Setup
-1. Open the project in Android Studio.
-2. Sync project with Gradle files.
-3. Configure your IP: Ensure your `HubOffloadClient.kt` is pointing to your Laptop's local IP address
-4. Build and run on a physical device.
+1. Branch from `main` and keep the change focused.
+2. Run the checks for the component you changed.
+3. Open a pull request targeting `main`. Describe the behavior before and after the change and record the checks you ran. For UI changes, attach a screenshot or a short recording.
 
-## Branching Strategy
-* we use main branch for stable release only
-* Create a new branch for adding feature of fix `git checkout -b feature/your-feature-name`
-* Submit a PR to the `offloading` branch for review before we'll merge into `main`
+Run Android unit tests from the repository root with `./gradlew testDebugUnitTest` or `gradlew.bat testDebugUnitTest` on Windows. Use Android Studio to verify device-specific behavior such as sign-in, file selection and downloads.
 
-## (?) Have questions
-If youre stuck, feel free to open an Issue using "Bug Report" template!!
+Run Django checks from `backend/` after installing its requirements.
+
+```sh
+python manage.py check
+python manage.py test
+```
+
+Keep Firebase service-account keys, local configuration and sample uploads out of commits. Use the [issue templates](https://github.com/Pratik0182/OffloadX/issues/new/choose) for bugs and feature requests.
+
+## Branches and releases
+
+Open focused PRs from short-lived branches. OffloadX uses `main` as its integration branch and `release/rolling-alpha` to publish test downloads. Stable versions are identified by release tags. Delete merged working branches after checking their commits are reachable from `main`. Keep open PR branches and the rolling release branch.

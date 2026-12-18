@@ -1,0 +1,121 @@
+name: OffloadX rolling alpha
+on:
+  push:
+    branches: [release/rolling-alpha]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'androidApp/**'
+      - 'edgeServer/**'
+      - '.github/workflows/paired-hub.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.ref || 'offloadx-rolling-alpha' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build installable APK and run unit tests
+        run: bash gradlew :androidApp:assembleDebug :androidApp:testDebugUnitTest
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Smoke test and capture app screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: python3 .github/scripts/capture-android.py
+      - name: Package release files
+        run: cp androidApp/build/outputs/apk/debug/androidApp-debug.apk android-release/OffloadX.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offloadx-android
+          path: android-release/
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r edgeServer/desktop_requirements.txt
+      - name: Download and verify the upscaling model
+        shell: pwsh
+        run: |
+          $model = 'edgeServer/models/super-resolution-10.onnx'
+          Invoke-WebRequest 'https://huggingface.co/onnxmodelzoo/super-resolution-10/resolve/main/super-resolution-10.onnx' -OutFile $model
+          if ((Get-FileHash $model -Algorithm SHA256).Hash.ToLowerInvariant() -ne '85f36ff88cc504a24af5e0602148bc56a8aa09a58eca8c0da2756f3e8186035e') {
+            throw 'Upscaling model checksum did not match.'
+          }
+      - name: Bundle the Windows Hub
+        run: >
+          python -m PyInstaller --noconfirm --onedir --windowed --name "OffloadX Hub"
+          --paths edgeServer --collect-submodules django
+          --collect-submodules core --collect-submodules offloadx_server
+          --hidden-import offloadx_server.pairing --hidden-import offloadx_server.urls
+          --hidden-import core.urls --hidden-import core.migrations.0001_initial
+          --hidden-import core.migrations.0002_computetask_processed_result_url
+          --collect-submodules rest_framework --collect-submodules corsheaders
+          --collect-submodules waitress --copy-metadata djangorestframework
+          --collect-binaries onnxruntime --add-data "edgeServer/models:models"
+          edgeServer/desktop_hub.py
+      - name: Test the packaged Hub
+        run: python .github/scripts/smoke-windows-hub.py
+      - run: Compress-Archive -LiteralPath 'dist/OffloadX Hub' -DestinationPath 'OffloadX-Hub-Windows-x64.zip'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offloadx-windows
+          path: OffloadX-Hub-Windows-x64.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [android, windows]
+    if: github.ref == 'refs/heads/release/rolling-alpha'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: offloadx-android
+          path: android
+      - uses: actions/download-artifact@v4
+        with:
+          name: offloadx-windows
+          path: windows
+      - name: Publish the APK, Windows Hub and screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag=alpha
+          notes="Rolling alpha from commit $GITHUB_SHA. Install Tailscale on both devices and use the same personal tailnet. Pair Android with the Windows Hub once. Existing Android installs signed with a different debug key may need to be reinstalled."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" --clobber android/OffloadX.apk android/upload.png android/downloads.png android/statistics.png android/profile.png windows/OffloadX-Hub-Windows-x64.zip
+            gh release edit "$tag" --notes "$notes" --prerelease
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "OffloadX Alpha" --prerelease --notes "$notes" \
+              android/OffloadX.apk android/upload.png android/downloads.png android/statistics.png android/profile.png windows/OffloadX-Hub-Windows-x64.zip
+          fi

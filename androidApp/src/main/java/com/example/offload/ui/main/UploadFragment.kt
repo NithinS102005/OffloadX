@@ -1,7 +1,6 @@
 package com.example.offload.ui.main
 import com.example.offload.R
 
-import com.example.offload.ui.auth.*
 import com.example.offload.ui.main.*
 import com.example.offload.ui.adapter.*
 import com.example.offload.viewmodel.*
@@ -34,6 +33,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,16 +44,18 @@ class UploadFragment : Fragment() {
 
     private val viewModel: SharedViewModel by activityViewModels()
 
+    private var selectedFileName = "Untitled file"
     private var selectedMode: String = "COMPOSITE"
     private var selectedUri: Uri? = null
+    private var uploadJob: Job? = null
     private var actualFileSizeMB: Double = 0.0
     private var lastLocalBenchmarkMs: Long = 0L
 
     // Processing modes per file type (chosen by dialogs)
-    private var selectedImageMode: String = "GRAYSCALE"
+    private var selectedImageMode: String = "UPSCALE_3X"
     private var selectedPdfMode: String = "ANALYZE"
     private var selectedTextMode: String = "WORD_COUNT"
-    private var selectedVideoMode: String = "FACE_DETECTION"
+    private var selectedVideoMode: String = "STORYBOARD"
 
     // Routing: true = Auto (decision engine), false = Manual
     private var isAutoRouting: Boolean = true
@@ -70,8 +72,6 @@ class UploadFragment : Fragment() {
     private var cbLocal: CheckBox? = null
     private var cbCloud: CheckBox? = null
     private var tvManualRouteInfo: TextView? = null
-    private var btnModeComposite: Button? = null
-    private var btnModeComplex: Button? = null
     private var btnSearchFile: MaterialCardView? = null
     private var btnFinalUpload: Button? = null
 
@@ -86,6 +86,56 @@ class UploadFragment : Fragment() {
     btnFinalUpload?.isEnabled = true
     btnFinalUpload?.alpha = 1.0f
     }
+    }
+
+    private val pairHub = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+        val contents = result.contents ?: return@registerForActivityResult
+        val ctx = context ?: return@registerForActivityResult
+        val address = saveHubPairing(ctx, contents)
+        if (address != null) {
+            etHubIp?.setText(address)
+            refreshHubStatus()
+            Toast.makeText(ctx, "Laptop saved", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(ctx, "Scan the QR code shown by OffloadX Hub", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun refreshHubStatus() {
+        val status = view?.findViewById<TextView>(R.id.tvHubStatus) ?: return
+        val address = etHubIp?.text?.toString().orEmpty()
+        val ctx = requireContext().applicationContext
+        if (address.isBlank()) {
+            status.text = "Pair with your laptop to process files"
+            return
+        }
+        status.text = "Checking laptop…"
+        viewLifecycleOwner.lifecycleScope.launch {
+            val reachable = withContext(Dispatchers.IO) {
+                runCatching {
+                    val request = java.net.URL("${normalizeHubAddress(address)}/api/health/")
+                        .openConnection() as java.net.HttpURLConnection
+                    try {
+                        authorizeHubConnection(ctx, request)
+                        request.connectTimeout = 4000
+                        request.readTimeout = 4000
+                        request.responseCode == 200
+                    } finally {
+                        request.disconnect()
+                    }
+                }.getOrDefault(false)
+            }
+            if (etHubIp?.text?.toString() == address) {
+                status.text = if (reachable) "Laptop connected" else "Laptop offline · check OffloadX Hub and Tailscale"
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val prefs = requireContext().getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
+        etHubIp?.setText(prefs.getString("hub_ip", ""))
+        refreshHubStatus()
     }
 
     override fun onCreateView(
@@ -113,8 +163,6 @@ class UploadFragment : Fragment() {
     cbLocal = view.findViewById(R.id.cbLocal)
     cbCloud = view.findViewById(R.id.cbCloud)
     tvManualRouteInfo = view.findViewById(R.id.tvManualRouteInfo)
-    btnModeComposite = view.findViewById(R.id.btnModeComposite)
-    btnModeComplex = view.findViewById(R.id.btnModeComplex)
     btnSearchFile = view.findViewById(R.id.btnSearchFile)
     btnFinalUpload = view.findViewById(R.id.btnFinalUpload)
 
@@ -123,7 +171,15 @@ class UploadFragment : Fragment() {
     btnFinalUpload?.alpha = 0.4f
 
     val prefs = requireActivity().getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
-    etHubIp?.setText(prefs.getString("hub_ip", "192.168.1.100:8000"))
+    etHubIp?.setText(prefs.getString("hub_ip", ""))
+    refreshHubStatus()
+    view.findViewById<Button>(R.id.btnPairHub).setOnClickListener {
+        pairHub.launch(com.journeyapps.barcodescanner.ScanOptions().apply {
+            setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+            setPrompt("Scan the QR code on your laptop")
+            setBeepEnabled(false)
+        })
+    }
 
 
 
@@ -155,28 +211,22 @@ class UploadFragment : Fragment() {
     cbLocal?.setOnCheckedChangeListener { _, isChecked ->
     if (isChecked) {
     cbCloud?.isChecked = false
-    tvManualRouteInfo?.text = "Local: Process entirely on-device."
+    tvManualRouteInfo?.text = "Device benchmark: Run a synthetic test on this phone."
     }
     }
 
     cbCloud?.setOnCheckedChangeListener { _, isChecked ->
     if (isChecked) {
     cbLocal?.isChecked = false
-    tvManualRouteInfo?.text = "Hub/Cloud: Send to edge node or cloud server."
+    tvManualRouteInfo?.text = "Laptop: Send the selected file to your paired Hub."
     }
     }
 
-    // ── Execution Mode Buttons ─────────────────────────────────────────────
-    btnModeComposite?.setOnClickListener {
-    selectedMode = "COMPOSITE"
-    tvFileStatus?.text = "Select File for Upload"
-    activateModeButton(composite = true)
-    }
-
-    btnModeComplex?.setOnClickListener {
-    selectedMode = "COMPLEX"
-    tvFileStatus?.text = "Select File for Upload"
-    activateModeButton(composite = false)
+    view.findViewById<Button>(R.id.btnJobOptions).setOnClickListener { button ->
+        val options = view.findViewById<View>(R.id.jobOptions)
+        val opening = options.visibility != View.VISIBLE
+        options.visibility = if (opening) View.VISIBLE else View.GONE
+        (button as Button).text = if (opening) "Hide job options" else "Job options"
     }
 
     // ── File Picker ────────────────────────────────────────────────────────
@@ -191,21 +241,14 @@ class UploadFragment : Fragment() {
     return@setOnClickListener
     }
 
-    val title = etTaskTitle?.text.toString()
-    if (title.isEmpty()) {
-    etTaskTitle?.error = "Title Required"
-    return@setOnClickListener
+    val title = etTaskTitle?.text?.toString()?.trim().orEmpty().ifBlank {
+        selectedFileName.substringBeforeLast('.').ifBlank { "Untitled file" }
     }
 
-    val ipAddress = etHubIp?.text.toString()
-    if (ipAddress.isEmpty()) {
-    etHubIp?.error = "IP Required for Hub"
-    return@setOnClickListener
-    }
-
+    val ipAddress = etHubIp?.text?.toString()?.trim().orEmpty()
     // Validate manual routing selection
     if (!isAutoRouting && cbLocal?.isChecked != true && cbCloud?.isChecked != true) {
-    Toast.makeText(context, "Pick Local or Hub/Cloud", Toast.LENGTH_SHORT).show()
+    Toast.makeText(context, "Pick Device benchmark or Laptop", Toast.LENGTH_SHORT).show()
     return@setOnClickListener
     }
 
@@ -244,29 +287,6 @@ class UploadFragment : Fragment() {
     }
     }
 
-    private fun activateModeButton(composite: Boolean) {
-    val ctx = requireContext()
-    if (composite) {
-    btnModeComposite?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.primary_color))
-    btnModeComposite?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.white_color))
-    btnModeComplex?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.input_bg_color))
-    btnModeComplex?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary))
-    } else {
-    btnModeComplex?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.primary_color))
-    btnModeComplex?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.white_color))
-    btnModeComposite?.backgroundTintList = android.content.res.ColorStateList.valueOf(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.input_bg_color))
-    btnModeComposite?.setTextColor(
-    androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary))
-    }
-    }
-
     // ─── File-type-specific processing dialog dispatcher ─────────────────────
 
     /**
@@ -300,6 +320,7 @@ class UploadFragment : Fragment() {
 
     private fun showImageModeDialog(onModeChosen: (String) -> Unit) {
     val modeLabels = arrayOf(
+    "Upscale photo 3× · laptop GPU",
     "Grayscale",
     "Object Detection (Face)",
     "Edge Detection",
@@ -309,7 +330,7 @@ class UploadFragment : Fragment() {
     "Invert (Negative)"
     )
     val modeValues = arrayOf(
-    "GRAYSCALE", "OBJECT_DETECTION", "EDGE_DETECT", "BLUR", "SHARPEN", "SEPIA", "INVERT"
+    "UPSCALE_3X", "GRAYSCALE", "OBJECT_DETECTION", "EDGE_DETECT", "BLUR", "SHARPEN", "SEPIA", "INVERT"
     )
     var idx = modeValues.indexOf(selectedImageMode).takeIf { it >= 0 } ?: 0
 
@@ -323,13 +344,14 @@ class UploadFragment : Fragment() {
 
     private fun showVideoModeDialog(onModeChosen: (String) -> Unit) {
     val modeLabels = arrayOf(
-    "Face Detection (AI)",
+    "Video storyboard · timestamped contact sheet",
+    "Detect faces in video",
     "Frame Analytics (Edge density report)",
     "Thumbnail Extract (First clear frame)",
     "Passthrough (Store + link)"
     )
     val modeValues = arrayOf(
-    "FACE_DETECTION", "FRAME_ANALYTICS", "THUMBNAIL", "PASSTHROUGH"
+    "STORYBOARD", "FACE_DETECTION", "FRAME_ANALYTICS", "THUMBNAIL", "PASSTHROUGH"
     )
     var idx = modeValues.indexOf(selectedVideoMode).takeIf { it >= 0 } ?: 0
 
@@ -387,54 +409,68 @@ class UploadFragment : Fragment() {
     * decision engine), then performs the upload or local processing.
     */
     private fun startUpload(title: String, ipAddress: String, taskDesc: String = "") {
+    if (uploadJob?.isActive == true) return
     requireActivity().getSharedPreferences("OffloadXPrefs", Context.MODE_PRIVATE)
     .edit().putString("hub_ip", ipAddress).apply()
 
     val battery = getBatteryPercentage()
     val netType = getNetworkType()
     val ctx = requireContext()
-    val mimeType = ctx.contentResolver.getType(selectedUri!!) ?: ""
+    val fileToUpload = selectedUri ?: return
+    val mimeType = ctx.contentResolver.getType(fileToUpload) ?: ""
     // Combine all chosen modes into a single extra param map
     val chosenMode = resolveFileProcessingMode(mimeType)
 
-    val fileToUpload = selectedUri!!
+    val uploadSizeMB = actualFileSizeMB
+    val uploadMode = selectedMode
+
+    val manualRoute = if (isAutoRouting) null else {
+        if (cbCloud?.isChecked == true) ExecutionRoute.HUB else ExecutionRoute.LOCAL
+    }
+    val decision = DecisionEngine().decide(
+        dataSizeMB = uploadSizeMB,
+        batteryPercent = battery,
+        networkType = netType,
+        manualRoute = manualRoute
+    )
+    val requiresLaptop = (mimeType.startsWith("image/") && selectedImageMode == "UPSCALE_3X") ||
+        (mimeType.startsWith("video/") && selectedVideoMode == "STORYBOARD")
+    if (requiresLaptop && decision == ExecutionRoute.LOCAL) {
+        Toast.makeText(ctx, "This job needs the laptop. Check your routing settings.", Toast.LENGTH_LONG).show()
+        return
+    }
 
     btnFinalUpload?.isEnabled = false
     btnFinalUpload?.alpha = 0.4f
-    btnFinalUpload?.text = "Processing..."  // overrides "Upload Task"
+    btnFinalUpload?.text = "Processing…"  // overrides "Upload Task"
 
-    lifecycleScope.launch(Dispatchers.Default) {
+    uploadJob = viewLifecycleOwner.lifecycleScope.launch {
     val start = System.currentTimeMillis()
     val taskStartMs = start
-
-    // ── Quick connectivity pre-check for Hub/Cloud routes ──────────────
-    val decision: ExecutionRoute = if (isAutoRouting) {
-    // Decision engine decides automatically
-    val engine = DecisionEngine()
-    engine.decide(
-    taskName = title,
-    dataSizeMB = actualFileSizeMB,
-    batteryPercent = battery,
-    networkType = netType,
-    isCloudBackupNeeded = false
-    )
-    } else {
-    // Manual: honour user checkbox
-    if (cbCloud?.isChecked == true) ExecutionRoute.HUB else ExecutionRoute.LOCAL
-    }
 
     var routeDuration = System.currentTimeMillis() - start
     var hubComputeTimeMs: Long = 0L
     var executionStatusMsg = "Decided Route"
     var finalProcessedUrl = ""
+    var resultFileType = ""
+    var taskSucceeded = true
 
     if (decision == ExecutionRoute.HUB || decision == ExecutionRoute.CLOUD) {
+    if (ipAddress.isBlank()) {
+        Toast.makeText(context, "Pair with your laptop first", Toast.LENGTH_LONG).show()
+        btnFinalUpload?.isEnabled = true
+        btnFinalUpload?.alpha = 1.0f
+        btnFinalUpload?.text = "Choose processing job"
+        return@launch
+    }
+
     // Fast reachability check — fail in ~2s instead of 60s timeout
-    val baseUrl = if (ipAddress.startsWith("http")) ipAddress else "http://$ipAddress"
+    val baseUrl = normalizeHubAddress(ipAddress)
     val reachable = withContext(Dispatchers.IO) {
         var probe: java.net.HttpURLConnection? = null
         try {
             probe = java.net.URL("$baseUrl/api/health/").openConnection() as java.net.HttpURLConnection
+            authorizeHubConnection(ctx, probe)
             probe.connectTimeout = 2000
             probe.readTimeout = 2000
             probe.requestMethod = "GET"
@@ -448,7 +484,7 @@ class UploadFragment : Fragment() {
             if (!isAdded) return@withContext
             btnFinalUpload?.isEnabled = true
             btnFinalUpload?.alpha = 1.0f
-            btnFinalUpload?.text = "⬆  Upload Task"
+            btnFinalUpload?.text = "Choose processing job"
             Toast.makeText(context, "Hub unreachable at $ipAddress", Toast.LENGTH_LONG).show()
         }
         return@launch
@@ -470,15 +506,19 @@ class UploadFragment : Fragment() {
     if (offloadResponse.success) {
     val tierLabel = if (tier == "CLOUD") "Cloud" else "Hub"
     executionStatusMsg = "[$tierLabel OK] Round-trip: ${routeDuration}ms | Server compute: ${hubComputeTimeMs}ms"
-    finalProcessedUrl = offloadResponse.resultMsg ?: ""
+    offloadResponse.computeDevice?.let { executionStatusMsg += " | $it" }
+    finalProcessedUrl = offloadResponse.resultMsg.orEmpty()
+    resultFileType = offloadResponse.fileType
+    offloadResponse.errorMessage?.let { executionStatusMsg += " | $it" }
     } else {
     val tierLabel = if (tier == "CLOUD") "Cloud" else "Hub"
+    taskSucceeded = false
     executionStatusMsg = "[$tierLabel FAIL] ${offloadResponse.errorMessage}"
     }
     } else {
     // Local processing benchmark
     val localStart = System.currentTimeMillis()
-    runLocalBenchmarkCompute()
+    withContext(Dispatchers.Default) { runLocalBenchmarkCompute() }
     val localDone = System.currentTimeMillis()
     routeDuration = localDone - localStart
     lastLocalBenchmarkMs = routeDuration
@@ -491,10 +531,10 @@ class UploadFragment : Fragment() {
 
     btnFinalUpload?.isEnabled = true
     btnFinalUpload?.alpha = 1.0f
-    btnFinalUpload?.text = "⬆  Upload Task"
+    btnFinalUpload?.text = "Choose processing job"
 
-    val logStr = "Mode: $selectedMode | Route: $decision | "+
-    "Size: ${"%.2f".format(actualFileSizeMB)}MB | Processing: $chosenMode\n$executionStatusMsg"
+    val logStr = "Mode: $uploadMode | Route: $decision | "+
+    "Size: ${"%.2f".format(uploadSizeMB)}MB | Processing: $chosenMode\n$executionStatusMsg"
 
     viewModel.addTask(title, logStr)
 
@@ -525,30 +565,31 @@ class UploadFragment : Fragment() {
     java.util.Locale.getDefault()).format(java.util.Date())
     val recordedMs = if (hubComputeTimeMs > 0L) hubComputeTimeMs else routeDuration
 
-    viewModel.addFile(
+    if (taskSucceeded) viewModel.addFile(
     FileModel(
-    fileName = "$title$extStr",
-    fileSize = "${"%.2f".format(actualFileSizeMB)} MB",
+    fileName = title + (Uri.parse(finalProcessedUrl).lastPathSegment
+        ?.substringAfterLast('.', "")?.takeIf { it.isNotBlank() }?.let { ".$it" } ?: extStr),
+    fileSize = "${"%.2f".format(uploadSizeMB)} MB",
     fileDate = today,
-    fileType = prettyFileType,
+    fileType = resultFileType.ifBlank { prettyFileType },
     processedUrl = finalProcessedUrl,
-    description = taskDesc.ifEmpty { "$chosenMode processing" },
+    description = taskDesc.ifEmpty { executionStatusMsg },
     processingTimeMs = recordedMs,
-    dataSizeMB = actualFileSizeMB,
-    taskType = selectedMode,
+    dataSizeMB = uploadSizeMB,
+    taskType = uploadMode,
     executionNode = dbNode
     )
     )
 
     // ── Log to SQLite ─────────────────────────────────────────────
     val taskEndMs = System.currentTimeMillis()
-    val dbDataType = when (selectedMode) {
+    val dbDataType = when (uploadMode) {
     "COMPOSITE"-> "COMPOSITE"
     "COMPLEX"-> "COMPLEX"
     "DIRECT REDIRECTION"-> "SIMPLE"
     else -> "COMPOSITE"
     }
-    val dbStatus = if (executionStatusMsg.contains("FAIL")) "FAILURE" else "SUCCESS"
+    val dbStatus = if (taskSucceeded) "SUCCESS" else "FAILURE"
     kotlinx.coroutines.withContext(Dispatchers.IO) {
     logRepo.insertLog(
     taskName = title,
@@ -557,7 +598,7 @@ class UploadFragment : Fragment() {
     startTimeMs = taskStartMs,
     endTimeMs = taskEndMs,
     status = dbStatus,
-    inputSizeMB = actualFileSizeMB
+    inputSizeMB = uploadSizeMB
     )
     }
 
@@ -592,6 +633,8 @@ class UploadFragment : Fragment() {
 
     private fun analyzeFile(uri: Uri) {
     val mimeType = requireContext().contentResolver.getType(uri) ?: ""
+    selectedFileName = "Untitled file"
+    actualFileSizeMB = 0.0
 
     requireContext().contentResolver.query(uri, null, null, null, null)?.use { cursor ->
     val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
@@ -599,9 +642,9 @@ class UploadFragment : Fragment() {
     if (sizeIndex != -1 && cursor.moveToFirst()) {
     val sizeBytes = cursor.getLong(sizeIndex)
     actualFileSizeMB = sizeBytes / (1024.0 * 1024.0)
-    val fileName = cursor.getString(nameIndex) ?: "Unknown"
+    val fileName = if (nameIndex >= 0) cursor.getString(nameIndex) ?: "Unknown" else "Unknown"
 
-    // No file size limit - OffloadX is designed for heavy workloads
+    selectedFileName = fileName
 
     val typHint = when {
     mimeType.contains("image") -> "Image"
@@ -630,8 +673,10 @@ class UploadFragment : Fragment() {
     val activeNetwork = cm.activeNetwork ?: return NetworkType.OFFLINE
     val caps = cm.getNetworkCapabilities(activeNetwork) ?: return NetworkType.OFFLINE
     return when {
-    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.WIFI
-    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.MOBILE
+    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) || cm.isActiveNetworkMetered -> NetworkType.MOBILE
+    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> NetworkType.WIFI
     else -> NetworkType.OFFLINE
     }
     }
@@ -650,8 +695,6 @@ class UploadFragment : Fragment() {
     cbLocal = null
     cbCloud = null
     tvManualRouteInfo = null
-    btnModeComposite = null
-    btnModeComplex = null
     btnSearchFile = null
     btnFinalUpload = null
     }

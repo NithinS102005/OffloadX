@@ -4,20 +4,20 @@
     <color name="black">#000000</color>
 
     <!-- Semantic Theme Colors (Light Theme Defaults) -->
-    <color name="bg_color">#F5F5F5</color>
+    <color name="bg_color">#EFF5F5</color>
     <color name="card_color">#FFFFFF</color>
-    <color name="text_primary">#111111</color>
+    <color name="text_primary">#102B36</color>
     <color name="text_primary_variant">#333333</color>
-    <color name="text_secondary">#888888</color>
+    <color name="text_secondary">#4B6570</color>
     
-    <color name="primary_color">#2BC0A6</color>
-    <color name="input_bg_color">#F0F0F0</color>
+    <color name="primary_color">#127569</color>
+    <color name="input_bg_color">#EAF2F3</color>
     <color name="input_stroke_color">#CCCCCC</color>
     <color name="danger_color">#E53935</color>
     <color name="white_color">#FFFFFF</color>
 
     <!-- Primary Brand Color: Teal -->
-    <color name="md_theme_light_primary">#26A69A</color>
+    <color name="md_theme_light_primary">#127569</color>
     <color name="md_theme_light_onPrimary">#FFFFFF</color>
     <color name="md_theme_light_primaryContainer">#FFDAD6</color>
     <color name="md_theme_light_onPrimaryContainer">#410002</color>

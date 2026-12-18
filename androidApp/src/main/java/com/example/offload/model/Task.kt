@@ -1,7 +1,6 @@
 package com.example.offload.model
 import com.example.offload.R
 
-import com.example.offload.ui.auth.*
 import com.example.offload.ui.main.*
 import com.example.offload.ui.adapter.*
 import com.example.offload.viewmodel.*
