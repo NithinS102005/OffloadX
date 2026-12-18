@@ -1,6 +1,7 @@
 <h1 align="center">OffloadX</h1>
 <p align="center">Benchmark on-device and remote computation from Android.</p>
 
+
 <p align="center">
   <a href="#install">Downloads</a> ·
   <a href="#screenshots">Screenshots</a> ·

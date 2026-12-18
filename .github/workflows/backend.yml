@@ -2,9 +2,9 @@ name: Backend checks
 
 on:
   push:
-    paths: ['backend/**', '.github/workflows/backend.yml']
+    paths: ['edgeServer/**', '.github/workflows/backend.yml']
   pull_request:
-    paths: ['backend/**', '.github/workflows/backend.yml']
+    paths: ['edgeServer/**', '.github/workflows/backend.yml']
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: backend
+        working-directory: edgeServer
     env:
       SERVE_LOCAL_MEDIA: 'true'
     steps:
@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: backend/requirements.txt
+          cache-dependency-path: edgeServer/requirements.txt
       - run: python -m pip install -r requirements.txt
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
